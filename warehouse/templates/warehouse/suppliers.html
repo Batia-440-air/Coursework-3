@@ -1,0 +1,18 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Поставщики и источники поставки{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="margin-bottom:12px"><a class="btn" href="{% url 'supplier_create' %}">Добавить поставщика</a></div>
+  <table>
+    <thead><tr><th>Наименование</th><th>ИНН</th><th>Телефон</th><th>E-mail</th><th class="r">Срок поставки, дн.</th><th class="r">Моделей</th><th></th></tr></thead>
+    <tbody>
+    {% for s in suppliers %}
+      <tr><td>{{ s.name }}</td><td class="mono">{{ s.inn|default:"—" }}</td><td>{{ s.phone|default:"—" }}</td>
+        <td>{{ s.email|default:"—" }}</td><td class="r">{{ s.lead_time_days }}</td><td class="r">{{ s.models_count }}</td>
+        <td class="r"><a href="{% url 'supplier_edit' s.pk %}">Изменить</a></td></tr>
+    {% empty %}<tr><td colspan="8" class="mut">Поставщиков пока нет.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% include "warehouse/pagination.html" %}
+</div>
+{% endblock %}

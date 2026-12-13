@@ -1,0 +1,18 @@
+{% if page_obj.paginator.count %}
+<nav class="pagination" aria-label="Страницы результатов">
+  <span class="mut">{{ page_obj.start_index }}–{{ page_obj.end_index }} из {{ page_obj.paginator.count }}</span>
+  {% if page_obj.has_other_pages %}
+  <div class="page-links">
+    {% if page_obj.has_previous %}
+      <a class="btn sec" href="{% querystring page=1 %}">Первая</a>
+      <a class="btn sec" href="{% querystring page=page_obj.previous_page_number %}">Назад</a>
+    {% endif %}
+    <span aria-current="page">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a class="btn sec" href="{% querystring page=page_obj.next_page_number %}">Далее</a>
+      <a class="btn sec" href="{% querystring page=page_obj.paginator.num_pages %}">Последняя</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</nav>
+{% endif %}

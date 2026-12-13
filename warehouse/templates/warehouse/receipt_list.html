@@ -1,0 +1,15 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Приёмка товара{% endblock %}
+{% block content %}
+<div class="card">
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+  <a class="btn" href="{% url 'receipt_create' %}">Создать приёмку</a>
+  <span class="mut">По ведомости поставщика, по заказу или вручную. Непроведённую приёмку можно изменить.</span>
+</div>
+{% include "warehouse/filters_panel.html" %}
+<div class="table-wrap"><table><tr><th>Номер</th><th>Дата</th><th>Поставщик</th><th>УПД / ведомость</th><th>Заказ</th><th>Принял</th><th>Статус</th></tr>
+{% for r in receipts %}<tr{% if r.deletion_mark %} class="marked"{% endif %}><td><a class="link" href="{% url 'receipt_detail' r.pk %}">{{ r.number }}</a></td><td>{{ r.created_at|date:"d.m.Y H:i" }}</td><td>{{ r.supplier }}</td><td class="mono">{{ r.invoice }}</td><td>{% if r.order %}<a class="link" href="{% url 'order_detail' r.order.pk %}">{{ r.order.number }}</a>{% else %}<span class="mut">—</span>{% endif %}</td><td>{{ r.author.get_full_name|default:r.author.username }}</td>
+<td class="st">{% include "warehouse/status_tag.html" with d=r %}</td></tr>
+{% empty %}<tr><td colspan="7" class="mut">Приёмки не найдены.</td></tr>{% endfor %}</table></div>
+{% include "warehouse/pagination.html" %}</div>
+{% endblock %}

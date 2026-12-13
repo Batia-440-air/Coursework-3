@@ -1,0 +1,63 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}{{ title }}{% endblock %}
+{% block content %}
+<section class="card">
+  <a class="link" href="{% if back_url %}{{ back_url }}{% else %}{% url back_route %}{% endif %}">← {% if back_url %}К документу{% else %}К списку{% endif %}</a>
+  <form method="post" id="operation-form" style="margin-top:16px" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="msg error">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+    {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+    <div class="doc-head">
+      {% for field in form.visible_fields %}
+      <div class="doc-field{% if field.name == 'comment' or field.name == 'basis' or field.name == 'recipient' %} wide{% endif %}" data-field="{{ field.name }}">
+        <div style="margin-bottom:4px">{{ field.label_tag }}</div>{{ field }}
+        {% if field.help_text %}<div class="helptext">{{ field.help_text }}</div>{% endif %}{{ field.errors }}
+      </div>
+      {% endfor %}
+    </div>
+    <h3 style="margin-top:22px">Товарные позиции</h3>
+    {% if kind == "shipment" %}
+    <p class="mut">Добавьте товары и количество. В окне подбора видны только товары, которые есть в зоне хранения. Ячейки, из которых брать товар, система подберёт сама и сформирует лист подбора.</p>
+    {% elif kind == "order" %}
+    <p class="mut">Выберите поставщика — в окне подбора будут только его товары. Цена подставится из карточки модели (закупочная), количество по умолчанию — целый короб.</p>
+    {% elif kind == "writeoff" %}
+    <p class="mut">Добавьте товар: в списке ячеек останутся только те, где он лежит, с количеством. Остатки уменьшатся при проведении акта.</p>
+    {% else %}
+    <p class="mut">Добавьте товар и выберите ячейку, где он лежит, и ячейку назначения (видно свободное место). Остатки обновятся при проведении.</p>
+    {% endif %}
+    {% include "warehouse/line_editor.html" %}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+      <button class="btn" type="submit">{% if editing %}Сохранить изменения{% else %}Сохранить черновик{% endif %}</button>
+      {% if back_url %}<a class="btn sec" href="{{ back_url }}">Отмена</a>{% endif %}
+    </div>
+  </form>
+</section>
+<style>
+  .doc-head{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+  .doc-field{min-width:180px}.doc-field.wide{flex:1 1 260px}.doc-field.wide input{width:100%}
+  .doc-field .helptext{font-size:12px;color:var(--mut);margin-top:4px;max-width:330px}
+  #operation-form .errorlist{color:#b4243a;padding-left:18px;margin:4px 0}
+</style>
+{% endblock %}
+{% block js %}
+{% include "warehouse/line_editor_dialog.html" %}
+{% if kind == "order" %}
+<script>
+(() => {
+  const cfg = JSON.parse(document.getElementById('line-editor-config').textContent);
+  const supplier = document.querySelector('#operation-form [name=supplier]');
+  const date = document.querySelector('#operation-form [name=expected_date]');
+  if (!supplier || !date) return;
+  let auto = !date.value;
+  date.addEventListener('input', () => { auto = false; });
+  supplier.addEventListener('change', () => {
+    const days = cfg.leadTimes[supplier.value];
+    if (!auto || days === undefined) return;
+    const d = new Date(); d.setDate(d.getDate() + days);
+    const pad = n => String(n).padStart(2, '0');
+    date.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

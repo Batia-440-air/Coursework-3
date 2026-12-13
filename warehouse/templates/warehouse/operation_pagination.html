@@ -1,0 +1,13 @@
+{% if page.has_other_pages %}
+<nav aria-label="Страницы списка" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px">
+  {% if page.has_previous %}
+  <a class="btn sec" href="?page=1">Первая</a>
+  <a class="btn sec" href="?page={{ page.previous_page_number }}">Назад</a>
+  {% endif %}
+  <span class="mut">Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}
+  <a class="btn sec" href="?page={{ page.next_page_number }}">Далее</a>
+  <a class="btn sec" href="?page={{ page.paginator.num_pages }}">Последняя</a>
+  {% endif %}
+</nav>
+{% endif %}

@@ -1,0 +1,1 @@
+{% if d.deletion_mark %}<span class="tag bad">🗑 помечен</span> {% endif %}<span class="tag {% if d.status == 'done' %}ok{% elif d.status == 'progress' or d.status == 'partial' %}warn{% elif d.status == 'cancel' %}bad{% else %}blue{% endif %}">{{ d.get_status_display }}</span>

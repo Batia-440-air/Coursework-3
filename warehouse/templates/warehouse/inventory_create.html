@@ -1,0 +1,13 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Новая инвентаризация{% endblock %}
+{% block content %}
+<div class="card">
+  <p class="mut" style="margin-top:0">Опись заполнится позициями с учётным остатком в выбранной зоне.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn" type="submit">Создать опись</button>
+    <a class="btn sec" href="{% url 'inventory_latest' %}">Назад</a>
+  </form>
+</div>
+{% endblock %}

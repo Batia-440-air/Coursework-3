@@ -1,0 +1,371 @@
+{{ editor|json_script:"line-editor-config" }}
+<dialog id="le-dialog" class="le-dialog" aria-labelledby="le-dialog-title">
+  <div class="le-dlg">
+    <div class="le-dlg-head">
+      <h3 id="le-dialog-title">Выбор товаров</h3>
+      <button type="button" class="le-x" id="le-close" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="le-search">
+      <input type="search" id="le-q" autocomplete="off" placeholder="Поиск: артикул, название, размер, цвет или штрихкод" aria-label="Поиск товара">
+      <select id="le-cat" aria-label="Категория"><option value="">Все категории</option></select>
+      <label id="le-allsup-wrap" hidden><input type="checkbox" id="le-allsup"> все поставщики</label>
+    </div>
+    <div class="mut le-note" id="le-note"></div>
+    <div class="le-results">
+      <table>
+        <thead><tr><th style="width:34px"></th><th>Артикул</th><th>Товар</th><th>Штрихкод</th><th class="r" id="le-stock-head">На складе</th><th class="r" style="width:110px">Кол-во</th></tr></thead>
+        <tbody id="le-res"></tbody>
+      </table>
+    </div>
+    <div class="le-dlg-foot">
+      <span id="le-chosen" class="mut">Ничего не выбрано</span>
+      <span style="flex:1"></span>
+      <button type="button" class="btn sec" id="le-cancel">Отмена</button>
+      <button type="button" class="btn" id="le-ok" disabled>Готово</button>
+    </div>
+  </div>
+</dialog>
+<style>
+.le-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+.le-toolbar #le-quick{width:min(330px,100%)}
+.le-table td{vertical-align:top}.le-table select,.le-table input[type=number]{width:100%}
+.le-table input.le-qty{width:96px;text-align:right}
+.le-table .le-del{background:none;border:1px solid var(--line);border-radius:6px;cursor:pointer;color:#b4243a;font-size:15px;padding:5px 10px}
+.le-table .le-del:hover{background:#fde2e6}
+.le-table .le-dup{background:none;border:1px solid var(--line);border-radius:6px;cursor:pointer;color:#2459c4;font-size:12px;padding:6px 8px}
+.le-table .le-sub{font-size:12px;color:var(--mut);margin-top:3px}
+.le-err{color:#b4243a;font-size:12px;margin-top:3px}
+.le-table tr.le-bad td{background:#fff6f7}
+.le-empty{padding:14px;border:1px dashed var(--line);border-radius:8px;text-align:center}
+.le-dialog{border:0;border-radius:12px;padding:0;width:min(1000px,96vw);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.le-dialog::backdrop{background:rgba(20,24,38,.45)}
+.le-dlg{display:flex;flex-direction:column;max-height:90vh}
+.le-dlg-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.le-dlg-head h3{margin:0}.le-x{background:none;border:0;font-size:18px;cursor:pointer;color:var(--mut)}
+.le-search{display:flex;gap:10px;flex-wrap:wrap;padding:12px 18px 4px}.le-search #le-q{flex:1 1 320px;font-size:14px}
+.le-note{padding:4px 18px;font-size:12px;min-height:20px}
+.le-results{overflow:auto;flex:1;padding:0 18px;min-height:260px}
+.le-results thead th{position:sticky;top:0;background:#fff;z-index:1}
+.le-results tr.on td{background:#f0f6ff}.le-results tr.in-list td{color:var(--mut)}
+.le-results tr{cursor:pointer}.le-results input[type=number]{width:90px;text-align:right}
+.le-dlg-foot{display:flex;gap:10px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+</style>
+<script>
+(() => {
+  const cfg = JSON.parse(document.getElementById('line-editor-config').textContent);
+  const MODE = cfg.mode, P = cfg.prefix;
+  const $ = id => document.getElementById(id);
+  const body = $('le-body'), head = $('le-head'), foot = $('le-foot'), empty = $('le-empty');
+  const form = body.closest('form');
+  const total = form.querySelector(`[name="${P}-TOTAL_FORMS"]`);
+  form.querySelector(`[name="${P}-INITIAL_FORMS"]`).value = 0;
+  const supplierSelect = cfg.supplierField ? form.querySelector(`[name="${cfg.supplierField}"]`) : null;
+  const money = v => Number(v).toLocaleString('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const label = it => `${it.name}, р.${it.size}, ${it.color}`;
+  const withCells = MODE === 'writeoff' || MODE === 'transfer';
+  const inStock = {shipment: 'sto', writeoff: 'any', transfer: 'any'}[MODE] || '';
+
+  const COLUMNS = {
+    order: [['product', 'Товар'], ['box', 'В коробе', 'r'], ['stock', 'На складе', 'r'], ['qty', 'Количество', 'r'], ['price', 'Цена, ₽', 'r'], ['sum', 'Сумма, ₽', 'r'], ['del', '']],
+    receipt: [['product', 'Товар'], ['stock', 'На складе', 'r'], ['qty', 'Кол-во по ведомости', 'r'], ['del', '']],
+    shipment: [['product', 'Товар'], ['stock', 'Доступно', 'r'], ['qty', 'Количество', 'r'], ['del', '']],
+    writeoff: [['product', 'Товар'], ['cell', 'Ячейка (где лежит товар)'], ['qty', 'Количество', 'r'], ['del', '']],
+    transfer: [['product', 'Товар'], ['cell_from', 'Из ячейки (где лежит товар)'], ['cell_to', 'В ячейку'], ['qty', 'Количество', 'r'], ['del', '']],
+  }[MODE];
+
+  let rows = cfg.rows.map(r => ({...r, origin: cfg.initialOrigin, errors: r.errors || {}}));
+
+  function sourceCells(row) {
+    const list = row.item.cells.filter(c => MODE !== 'writeoff' || c.zone_type !== 'RCV');
+    return list;
+  }
+  function defaultCell(row) {
+    const list = sourceCells(row);
+    if (!list.length) return null;
+    return list.reduce((a, b) => (b.qty > a.qty ? b : a)).id;
+  }
+  function available(row) {
+    if (MODE === 'shipment') return row.item.stock;
+    if (MODE === 'writeoff') return (row.item.cells.find(c => c.id === row.cell) || {}).qty || 0;
+    if (MODE === 'transfer') return (row.item.cells.find(c => c.id === row.cell_from) || {}).qty || 0;
+    return null;
+  }
+
+  function cellSelect(name, i, row) {
+    const field = `${P}-${i}-${name}`;
+    let opts = '<option value="">— выберите —</option>';
+    if (name === 'cell_to') {
+      let zone = null;
+      for (const c of cfg.cells) {
+        if (c.id === row.cell_from) continue;
+        if (c.zone !== zone) { if (zone !== null) opts += '</optgroup>'; zone = c.zone; opts += `<optgroup label="${esc(zone)}">`; }
+        const here = row.item.cells.find(x => x.id === c.id);
+        opts += `<option value="${c.id}" ${c.id === row.cell_to ? 'selected' : ''}>${esc(c.code)} · свободно ${c.free}${here ? ` · уже лежит ${here.qty}` : ''}</option>`;
+      }
+      if (zone !== null) opts += '</optgroup>';
+    } else {
+      const list = sourceCells(row);
+      for (const c of list) opts += `<option value="${c.id}" ${c.id === row[name] ? 'selected' : ''}>${esc(c.code)} — ${c.qty} шт.</option>`;
+      if (row[name] && !list.some(c => c.id === row[name])) opts += `<option value="${row[name]}" selected>ячейка без этого товара</option>`;
+      if (!list.length) opts = '<option value="">товара нет ни в одной ячейке</option>';
+    }
+    return `<select name="${field}" data-f="${name}" aria-label="Ячейка">${opts}</select>`;
+  }
+
+  function errorsHtml(row, name) {
+    const list = (row.errors[name] || []).concat(name === 'product' ? (row.errors.__all__ || []).concat(row.errors.sku || []) : []);
+    return list.map(e => `<div class="le-err">${esc(e)}</div>`).join('');
+  }
+
+  function render() {
+    head.innerHTML = '<tr><th style="width:34px">№</th>' + COLUMNS.map(([, t, cls]) => `<th class="${cls || ''}">${t}</th>`).join('') + '</tr>';
+    body.innerHTML = '';
+    rows.forEach((row, i) => {
+      const tr = document.createElement('tr');
+      if (Object.keys(row.errors).length) tr.className = 'le-bad';
+      let html = `<td class="mut">${i + 1}<input type="hidden" name="${P}-${i}-sku" value="${row.item.id}"></td>`;
+      for (const [col] of COLUMNS) {
+        const it = row.item;
+        if (col === 'product') html += `<td><div><span class="mono">${esc(it.article)}</span> · ${esc(label(it))}</div><div class="le-sub">${esc(it.barcode)}${cfg.strictSupplier || cfg.supplierField ? ' · ' + esc(it.supplier) : ''}${row.note ? ' · ' + esc(row.note) : ''}</div>${errorsHtml(row, 'product')}</td>`;
+        else if (col === 'box') html += `<td class="r">${it.box}</td>`;
+        else if (col === 'stock') html += `<td class="r">${it.stock}</td>`;
+        else if (col === 'price') html += `<td class="r">${money(it.price)}</td>`;
+        else if (col === 'sum') html += `<td class="r" data-sum>${money(it.price * (Number(row.qty) || 0))}</td>`;
+        else if (col === 'cell' || col === 'cell_from' || col === 'cell_to') html += `<td>${cellSelect(col, i, row)}${errorsHtml(row, col)}</td>`;
+        else if (col === 'qty') {
+          const max = available(row);
+          html += `<td class="r"><input type="number" class="le-qty" name="${P}-${i}-qty" min="1" ${max !== null ? `max="${Math.max(max, 1)}"` : ''} value="${esc(row.qty)}" data-f="qty" required aria-label="Количество">`
+            + (max !== null ? `<div class="le-sub" data-avail>есть ${max} шт.</div>` : '') + `${errorsHtml(row, 'qty')}</td>`;
+        } else if (col === 'del') html += `<td class="r" style="white-space:nowrap">${withCells && row.item.cells.length > 1 ? `<button type="button" class="le-dup" data-dup="${i}" title="Взять этот товар ещё из одной ячейки" aria-label="Ещё ячейка">＋ ячейка</button> ` : ''}<button type="button" class="le-del" data-del="${i}" title="Убрать строку" aria-label="Убрать строку">✕</button></td>`;
+      }
+      tr.innerHTML = html;
+      tr.dataset.i = i;
+      body.appendChild(tr);
+    });
+    total.value = rows.length;
+    empty.hidden = rows.length > 0;
+    renderFoot();
+  }
+
+  function renderFoot() {
+    if (!rows.length) { foot.innerHTML = ''; return; }
+    const qty = rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+    const cols = COLUMNS.length + 1;
+    if (MODE === 'order') {
+      const sum = rows.reduce((s, r) => s + r.item.price * (Number(r.qty) || 0), 0);
+      foot.innerHTML = `<tr><th colspan="4" class="r">Итого: ${rows.length} поз.</th><th class="r">${qty}</th><th></th><th class="r">${money(sum)}</th><th></th></tr>`;
+    } else {
+      foot.innerHTML = `<tr><th colspan="${cols}" class="r">Итого: ${rows.length} поз., ${qty} шт.</th></tr>`;
+    }
+  }
+
+  body.addEventListener('click', e => {
+    const dup = e.target.closest('[data-dup]');
+    if (dup) {
+      const i = Number(dup.dataset.dup), src = rows[i];
+      const used = new Set(rows.filter(r => r.item.id === src.item.id).map(r => MODE === 'writeoff' ? r.cell : r.cell_from));
+      const other = sourceCells(src).find(c => !used.has(c.id));
+      const row = newRow(src.item, 1);
+      if (other) { if (MODE === 'writeoff') row.cell = other.id; else row.cell_from = other.id; }
+      rows.splice(i + 1, 0, row);
+      render();
+      return;
+    }
+    const del = e.target.closest('[data-del]');
+    if (!del) return;
+    rows.splice(Number(del.dataset.del), 1);
+    render();
+  });
+  body.addEventListener('input', e => {
+    const tr = e.target.closest('tr'), f = e.target.dataset.f;
+    if (!tr || !f) return;
+    const row = rows[Number(tr.dataset.i)];
+    row[f] = f === 'qty' ? e.target.value : (e.target.value ? Number(e.target.value) : null);
+    delete row.errors[f];
+    if (f === 'qty') {
+      const cell = tr.querySelector('[data-sum]');
+      if (cell) cell.textContent = money(row.item.price * (Number(row.qty) || 0));
+      renderFoot();
+    } else {
+      if (f === 'cell_from' && row.cell_to === row.cell_from) row.cell_to = null;
+      render();
+    }
+  });
+
+  function newRow(item, qty, origin) {
+    const row = {item, qty, errors: {}, origin};
+    if (MODE === 'writeoff') row.cell = defaultCell(row);
+    if (MODE === 'transfer') { row.cell_from = defaultCell(row); row.cell_to = null; }
+    return row;
+  }
+  // Тот же товар не дублируется: количество прибавляется к уже имеющейся строке.
+  function addItems(list, origin) {
+    for (const {item, qty} of list) {
+      const same = rows.find(r => r.item.id === item.id);
+      if (same) { same.qty = (Number(same.qty) || 0) + qty; delete same.errors.qty; continue; }
+      rows.push(newRow(item, qty, origin));
+    }
+    render();
+  }
+  const rowsQty = id => rows.filter(r => r.item.id === id).reduce((s, r) => s + (Number(r.qty) || 0), 0);
+  // Окно подбора показывает текущий состав документа: отмеченное — в списке, снятая галочка убирает товар.
+  function applySelection() {
+    rows = rows.filter(r => chosen.has(r.item.id));
+    for (const {item, qty} of chosen.values()) {
+      const same = rows.filter(r => r.item.id === item.id);
+      if (!same.length) { rows.push(newRow(item, qty)); continue; }
+      const diff = qty - rowsQty(item.id);
+      if (diff) { same[0].qty = Math.max(1, (Number(same[0].qty) || 0) + diff); delete same[0].errors.qty; }
+    }
+    render();
+  }
+  function removeOrigin(origin) { rows = rows.filter(r => r.origin !== origin); render(); }
+  window.lineEditor = {addItems, removeOrigin, get rows() { return rows; }, render};
+
+  // ---------- окно подбора ----------
+  const dlg = $('le-dialog'), q = $('le-q'), cat = $('le-cat'), res = $('le-res'), note = $('le-note');
+  const ok = $('le-ok'), chosenLabel = $('le-chosen'), allsup = $('le-allsup');
+  for (const c of cfg.categories) cat.insertAdjacentHTML('beforeend', `<option value="${c.id}">${esc(c.name)}</option>`);
+  if (MODE === 'receipt') $('le-allsup-wrap').hidden = false;
+  if (MODE === 'order' || MODE === 'receipt') $('le-stock-head').textContent = 'На складе';
+  const chosen = new Map();
+  let found = [], timer = null, seq = 0;
+
+  function supplierFilter() {
+    if (!supplierSelect || !supplierSelect.value) return '';
+    if (MODE === 'receipt' && allsup.checked) return '';
+    return supplierSelect.value;
+  }
+  function defaultQty(item) { return MODE === 'order' ? item.box : 1; }
+  function inList(item) { return rows.some(r => r.item.id === item.id); }
+
+  async function search() {
+    const my = ++seq;
+    if (MODE === 'order' && cfg.strictSupplier && !supplierFilter()) {
+      res.innerHTML = '';
+      note.textContent = 'Сначала выберите поставщика в шапке заказа — в списке будут его товары.';
+      return;
+    }
+    const params = new URLSearchParams({q: q.value.trim(), cat: cat.value, supplier: supplierFilter(), instock: inStock});
+    note.textContent = 'Поиск…';
+    const response = await fetch(`${cfg.api}?${params}`, {headers: {'X-Requested-With': 'fetch'}});
+    const data = await response.json();
+    if (my !== seq) return;
+    found = data.items;
+    const sup = supplierFilter() && supplierSelect ? ` поставщика «${supplierSelect.options[supplierSelect.selectedIndex].text}»` : '';
+    note.textContent = found.length
+      ? (data.more ? `Показаны первые ${found.length} товаров${sup} — уточните поиск.` : `Найдено: ${found.length}${sup}.`) + (inStock ? ' Показаны только товары, которые есть на складе.' : '')
+      : `Ничего не найдено${sup}.`;
+    drawResults();
+  }
+  function drawResults() {
+    res.innerHTML = found.map(item => {
+      const sel = chosen.get(item.id), dup = inList(item);
+      return `<tr data-id="${item.id}" class="${sel ? 'on' : ''} ${dup ? 'in-list' : ''}">
+        <td><input type="checkbox" ${sel ? 'checked' : ''} aria-label="Выбрать"></td>
+        <td class="mono">${esc(item.article)}</td><td>${esc(label(item))}${dup ? ' <span class="tag ok">в документе</span>' : ''}<div class="le-sub">${esc(item.category)} · ${esc(item.supplier)}</div></td>
+        <td class="mono">${esc(item.barcode)}</td><td class="r">${MODE === 'transfer' || MODE === 'writeoff' ? item.cells.map(c => `${esc(c.code)}: ${c.qty}`).join(', ') : item.stock}</td>
+        <td class="r"><input type="number" min="1" value="${sel ? sel.qty : defaultQty(item)}" aria-label="Количество"></td></tr>`;
+    }).join('');
+  }
+  function updateChosen() {
+    const n = chosen.size, units = [...chosen.values()].reduce((s, c) => s + c.qty, 0);
+    chosenLabel.textContent = n ? `Выбрано: ${n} поз., ${units} шт.` : 'Ничего не выбрано';
+    ok.disabled = !n && !rows.length;
+  }
+  res.addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr || e.target.type === 'number') return;
+    const item = found.find(x => x.id === Number(tr.dataset.id));
+    const box = tr.querySelector('input[type=checkbox]');
+    if (e.target !== box) box.checked = !box.checked;
+    if (box.checked) chosen.set(item.id, {item, qty: Number(tr.querySelector('input[type=number]').value) || 1});
+    else chosen.delete(item.id);
+    tr.classList.toggle('on', box.checked);
+    updateChosen();
+  });
+  res.addEventListener('input', e => {
+    if (e.target.type !== 'number') return;
+    const tr = e.target.closest('tr[data-id]'), id = Number(tr.dataset.id);
+    const qty = Number(e.target.value) || 1;
+    if (!chosen.has(id)) {
+      chosen.set(id, {item: found.find(x => x.id === id), qty});
+      tr.querySelector('input[type=checkbox]').checked = true;
+      tr.classList.add('on');
+    } else chosen.get(id).qty = qty;
+    updateChosen();
+  });
+  q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 250); });
+  q.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    clearTimeout(timer);
+    search().then(() => {
+      const exact = found.filter(x => x.exact);
+      if (exact.length === 1) {
+        const item = exact[0];
+        const prev = chosen.get(item.id);
+        chosen.set(item.id, {item, qty: (prev ? prev.qty : 0) + (item.exact === 'box' ? item.box : 1)});
+        drawResults(); updateChosen(); q.select();
+      }
+    });
+  });
+  cat.addEventListener('change', search);
+  allsup.addEventListener('change', search);
+
+  function openPicker() {
+    chosen.clear();
+    for (const r of rows) if (!chosen.has(r.item.id)) chosen.set(r.item.id, {item: r.item, qty: rowsQty(r.item.id)});
+    updateChosen();
+    dlg.showModal();
+    q.focus(); q.select();
+    search();
+  }
+  function closePicker() { dlg.close(); }
+  $('le-add').addEventListener('click', openPicker);
+  $('le-close').addEventListener('click', closePicker);
+  $('le-cancel').addEventListener('click', closePicker);
+  dlg.addEventListener('click', e => { if (e.target === dlg) closePicker(); });
+  ok.addEventListener('click', () => { applySelection(); closePicker(); });
+
+  // ---------- быстрое добавление сканером ----------
+  const quick = $('le-quick'), quickMsg = $('le-quick-msg');
+  quick.addEventListener('keydown', async e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const code = quick.value.trim();
+    if (!code) return;
+    const params = new URLSearchParams({q: code, supplier: supplierFilter(), instock: inStock});
+    const data = await (await fetch(`${cfg.api}?${params}`)).json();
+    const exact = data.items.filter(x => x.exact);
+    const hit = exact.length === 1 ? exact[0] : (data.items.length === 1 ? data.items[0] : null);
+    if (hit) {
+      addItems([{item: hit, qty: hit.exact === 'box' ? hit.box : (MODE === 'order' ? hit.box : 1)}]);
+      quickMsg.textContent = `✔ Добавлено: ${label(hit)}`;
+      quick.value = '';
+    } else if (data.items.length) {
+      q.value = code; openPicker(); quick.value = '';
+    } else {
+      quickMsg.textContent = `Товар «${code}» не найден${supplierFilter() ? ' у выбранного поставщика' : ''}.`;
+    }
+  });
+
+  if (supplierSelect && MODE === 'order') {
+    supplierSelect.addEventListener('change', () => {
+      const other = rows.filter(r => String(r.item.supplier_id) !== supplierSelect.value);
+      if (other.length && supplierSelect.value && confirm(`В списке ${other.length} поз. другого поставщика. Убрать их?`)) {
+        rows = rows.filter(r => String(r.item.supplier_id) === supplierSelect.value);
+        render();
+      }
+    });
+  }
+  form.addEventListener('submit', e => {
+    if (!rows.length && cfg.requireLines !== false) {
+      e.preventDefault();
+      alert('Добавьте хотя бы один товар кнопкой «＋ Добавить».');
+    }
+  });
+  render();
+})();
+</script>

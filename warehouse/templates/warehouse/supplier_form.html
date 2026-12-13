@@ -1,0 +1,10 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}{% if supplier %}{{ supplier.name }}{% else %}Новый поставщик{% endif %}{% endblock %}
+{% block content %}
+<p><a class="link" href="{% url 'suppliers' %}">← К списку поставщиков</a></p>
+<section class="card" style="max-width:640px">
+  <form method="post" class="account-form">{% csrf_token %}{{ form.as_div }}
+    <button class="btn" type="submit">Сохранить</button></form>
+  <p class="mut">Поставщик указывается в приёмке и при возврате товара.</p>
+</section>
+{% endblock %}

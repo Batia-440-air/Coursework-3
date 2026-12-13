@@ -1,0 +1,75 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}{{ sku.product.article }} · {{ sku }}{% endblock %}
+{% block content %}
+<p><a class="link" href="{% url 'sku_list' %}">← К товарам и остаткам</a>
+  {% if siblings|length > 1 %}<span class="mut" style="margin-left:14px">Другие размеры и цвета модели:</span>
+  {% for s in siblings %}{% if s.pk == sku.pk %}<b style="margin:0 3px">{{ s.size }} {{ s.color }}</b>{% else %}<a class="link" style="margin:0 3px" href="{% url 'sku_card' s.pk %}">{{ s.size }} {{ s.color }}</a>{% endif %}{% endfor %}{% endif %}</p>
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="card kpi {% if total <= sku.min_stock %}red{% else %}green{% endif %}"><div class="l">Остаток на складе</div><div class="v">{{ total }} шт.</div><div class="l">мин. {{ sku.min_stock }} · макс. {{ sku.max_stock }}</div></div>
+  <div class="card kpi"><div class="l">В пути (заказано, не принято)</div><div class="v">{{ transit }} шт.</div></div>
+  <div class="card kpi"><div class="l">Точка заказа</div><div class="v">{{ rop }} шт.</div><div class="l">заказ, если остаток + в пути ≤ точки</div></div>
+  <div class="card kpi"><div class="l">Ячеек с товаром</div><div class="v">{{ stocks|length }}</div></div>
+</div>
+<div class="grid g2" style="margin-bottom:16px">
+  <div class="card">
+    <h3>Карточка позиции</h3>
+    <table>
+      <tr><td class="mut">Модель</td><td>{{ sku.product.article }} · {{ sku.product.name }}</td></tr>
+      <tr><td class="mut">Размер / цвет</td><td>{{ sku.size }} · {{ sku.color }}</td></tr>
+      <tr><td class="mut">Категория</td><td>{{ sku.product.category }} · {{ sku.product.get_gender_display }} · {{ sku.product.get_season_display }}</td></tr>
+      <tr><td class="mut">Поставщик</td><td>{{ sku.product.supplier }} (срок поставки {{ sku.product.supplier.lead_time_days }} дн.)</td></tr>
+      <tr><td class="mut">Штрихкод изделия</td><td class="mono">{{ sku.barcode }}</td></tr>
+      <tr><td class="mut">Штрихкод короба</td><td class="mono">{{ sku.box_barcode|default:"—" }} ({{ sku.box_qty }} шт. в коробе)</td></tr>
+      <tr><td class="mut">Цена закупочная / розничная</td><td>{{ sku.product.purchase_price|floatformat:"2g" }} / {{ sku.product.retail_price|floatformat:"2g" }} ₽</td></tr>
+    </table>
+    {% if can_edit_params %}
+    <form method="post" class="filters" style="margin-top:14px">{% csrf_token %}
+      {% for f in params %}<label class="mut" style="font-size:13px">{{ f.label }} {{ f }}</label>{{ f.errors }}{% endfor %}
+      <button class="btn sec">Сохранить</button>
+    </form>
+    <p style="margin-top:6px"><a class="link" href="{% url 'variant_add' sku.product_id %}">＋ Добавить размер или цвет к модели</a>
+      · <a class="link" href="{% url 'order_create' %}?sku={{ sku.pk }}">Заказать у поставщика</a></p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h3>Где лежит</h3>
+    <table>
+      <thead><tr><th>Ячейка</th><th>Зона</th><th class="r">Кол-во</th><th></th></tr></thead>
+      <tbody>
+      {% for st in stocks %}<tr><td class="mono"><a class="link" href="{% url 'cell_detail' st.cell_id %}">{{ st.cell.code }}</a></td><td class="mut" style="font-size:12px">{{ st.cell.zone.name|truncatechars:28 }}</td><td class="r"><b>{{ st.qty }}</b></td>
+        <td class="r"><a class="link" href="{% url 'transfer_create' %}?sku={{ sku.pk }}&cell={{ st.cell_id }}">Переместить</a></td></tr>
+      {% empty %}<tr><td colspan="4" class="mut">Товара нет на складе.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="card" style="margin-bottom:16px">
+  <h3>Документы по товару — путь от заказа до отгрузки</h3>
+  <p class="mut" style="font-size:13px">Заказ поставщику → приёмка (сканирование и размещение в ячейку) → перемещения → отгрузка или списание. Нажмите на номер, чтобы открыть документ.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Дата</th><th>Документ</th><th>Номер</th><th class="r">Кол-во</th><th>Подробности</th><th>Статус</th></tr></thead>
+    <tbody>
+    {% for row in chain %}
+      <tr{% if row.doc.deletion_mark %} class="marked"{% endif %}><td>{{ row.date|date:"d.m.Y H:i" }}</td><td>{{ row.title }}</td><td><a class="link mono" href="{{ row.url }}">{{ row.doc.number }}</a></td>
+        <td class="r">{{ row.qty }}</td><td class="mut" style="font-size:13px">{{ row.info }}</td><td class="st">{% include "warehouse/status_tag.html" with d=row.doc %}</td></tr>
+    {% empty %}<tr><td colspan="6" class="mut">Документов по этому товару ещё нет.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<div class="card">
+  <h3>Движение по журналу</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Дата</th><th>Операция</th><th>Откуда</th><th>Куда</th><th class="r">Изменение</th><th class="r">Остаток после</th><th>Документ</th><th>Пользователь</th></tr></thead>
+    <tbody>
+    {% for m in movements %}
+      <tr><td>{{ m.created_at|date:"d.m.Y H:i" }}</td><td>{{ m.get_move_type_display }}</td>
+        <td class="mono">{% if m.cell_from %}<a class="link" href="{% url 'cell_detail' m.cell_from_id %}">{{ m.cell_from }}</a>{% else %}—{% endif %}</td>
+        <td class="mono">{% if m.cell_to %}<a class="link" href="{% url 'cell_detail' m.cell_to_id %}">{{ m.cell_to }}</a>{% else %}—{% endif %}</td>
+        <td class="r">{% if m.effect > 0 %}<span class="tag ok">+{{ m.effect }}</span>{% elif m.effect < 0 %}<span class="tag bad">{{ m.effect }}</span>{% else %}<span class="mut">{{ m.qty }} шт. между ячейками</span>{% endif %}</td>
+        <td class="r"><b>{{ m.balance }}</b></td>
+        <td class="mono">{% if m.doc_url %}<a class="link" href="{{ m.doc_url }}">{{ m.document }}</a>{% else %}{{ m.document }}{% endif %}</td><td>{{ m.user.get_full_name|default:m.user.username }}</td></tr>
+    {% empty %}<tr><td colspan="8" class="mut">Движений ещё не было.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%B8%3C/text%3E%3C/svg%3E"><title>Вход · Детские товары</title>
+<style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#fde2e6,#dff5ef);font-family:"Segoe UI",Roboto,Arial,sans-serif}
+.box{background:#fff;padding:36px 40px;border-radius:14px;width:360px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+h1{margin:0 0 4px;font-size:22px}p{color:#6b7280;margin:0 0 22px}label{display:block;font-size:13px;margin:12px 0 4px;color:#374151}
+input{width:100%;padding:10px 12px;border:1px solid #e6e8ef;border-radius:8px;font-size:14px;box-sizing:border-box}
+button{margin-top:22px;width:100%;padding:11px;background:#e8576b;color:#fff;border:0;border-radius:8px;font-size:15px}
+.err{color:#b4243a;font-size:13px;margin-top:10px}</style></head>
+<body><form class="box" method="post">{% csrf_token %}
+<h1>🧸 Детские товары</h1><p>ИС «Управление складской логистикой»</p>
+<input type="hidden" name="next" value="{{ next }}">
+<label for="id_username">Логин</label><input id="id_username" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" required autofocus>
+<label for="id_password">Пароль</label><input id="id_password" name="password" type="password" autocomplete="current-password" required>
+{% if form.errors %}<div class="err">Неверный логин или пароль</div>{% endif %}
+<button type="submit">Войти</button></form></body></html>

@@ -1,0 +1,20 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}{% if product %}Новые размеры и цвета: {{ product.article }} {{ product.name }}{% else %}Новая модель товара{% endif %}{% endblock %}
+{% block content %}
+<p><a class="link" href="{% url 'sku_list' %}">← К товарам и остаткам</a></p>
+<section class="card">
+  <p class="mut">{% if product %}Укажите размеры и цвета — система создаст все недостающие сочетания и присвоит им штрихкоды.{% else %}Модель — это артикул с наименованием, категорией и ценами. Из размеров и цветов система создаст товарные позиции (SKU) со штрихкодами EAN-13 изделия и ITF-14 короба. После этого товар можно заказать у поставщика и принять на склад.{% endif %}</p>
+  <form method="post" class="account-form" novalidate>{% csrf_token %}
+    {% if form %}
+    <h3>Модель</h3>
+    {{ form.non_field_errors }}
+    <div class="grid g11">{% for f in form %}<div>{{ f.label_tag }} {{ f }}{% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}{{ f.errors }}</div>{% endfor %}</div>
+    {% endif %}
+    <h3>Размеры, цвета и параметры хранения</h3>
+    {{ variants.non_field_errors }}
+    <div class="grid g11">{% for f in variants %}<div>{{ f.label_tag }} {{ f }}{% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}{{ f.errors }}</div>{% endfor %}</div>
+    <p><button class="btn">{% if product %}Добавить позиции{% else %}Создать модель и позиции{% endif %}</button></p>
+  </form>
+</section>
+<style>.account-form textarea{width:min(100%,420px);border:1px solid var(--line);border-radius:7px;padding:8px}.account-form select{min-width:240px}</style>
+{% endblock %}

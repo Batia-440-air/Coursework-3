@@ -1,0 +1,28 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Списание товара{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+    <a class="btn" href="{% url 'writeoff_create' %}">Создать акт списания</a>
+    <span class="mut">Брак, повреждение, недостача или пересортица оформляются актом по форме ТОРГ-16.</span>
+  </div>
+  {% include "warehouse/filters_panel.html" %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Номер</th><th>Дата</th><th>Причина</th><th class="r">Единиц</th><th class="r">Сумма (закуп.), ₽</th><th>Ответственный</th><th>Статус</th></tr></thead>
+    <tbody>
+    {% for w in writeoffs %}
+      <tr{% if w.deletion_mark %} class="marked"{% endif %}>
+        <td><a class="link" href="{% url 'writeoff_detail' w.pk %}">{{ w.number }}</a></td>
+        <td>{{ w.created_at|date:"d.m.Y H:i" }}</td>
+        <td>{{ w.get_reason_display }}</td>
+        <td class="r">{{ w.units|default:0 }}</td>
+        <td class="r">{{ w.amount|default:0|floatformat:"2g" }}</td>
+        <td>{{ w.author.get_full_name|default:w.author.username }}</td>
+        <td class="st">{% include "warehouse/status_tag.html" with d=w %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="mut">Акты списания не найдены.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% include "warehouse/pagination.html" %}
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Удаление помеченных документов{% endblock %}
+{% block content %}
+<div class="card">
+  <p class="mut">Как в 1С:Предприятие: документ сначала помечают на удаление (он перестаёт участвовать в учёте, но остаётся в базе),
+    а окончательно удаляет администратор. Перед удалением система проверяет ссылки: например, заказ, на который ссылается приёмка, удалить нельзя.
+    Проведённые документы пометить нельзя — их движения уже в журнале.</p>
+  {% if rows %}
+  <form method="post">{% csrf_token %}
+  <table>
+    <thead><tr><th style="width:36px"><input type="checkbox" id="check-all" aria-label="Отметить все"></th><th>Вид</th><th>Номер</th><th>Дата</th><th>Ответственный</th><th>Статус</th><th>Проверка ссылок</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr><td><input type="checkbox" name="doc" value="{{ row.type.kind }}:{{ row.doc.pk }}" {% if row.blocked %}disabled{% endif %} aria-label="Удалить {{ row.doc.number }}"></td>
+        <td>{{ row.type.title }}</td><td><a class="link" href="{{ row.url }}">{{ row.doc.number }}</a></td>
+        <td>{{ row.doc.created_at|date:"d.m.Y H:i" }}</td><td>{{ row.doc.author.get_full_name|default:row.doc.author.username }}</td>
+        <td>{% include "warehouse/status_tag.html" with d=row.doc %}</td>
+        <td>{% if row.blocked %}<span class="tag warn">{{ row.blocked }}</span>{% else %}<span class="tag ok">можно удалить</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p style="margin-top:14px"><button class="btn" onclick="return confirm('Удалить отмеченные документы окончательно? Это действие нельзя отменить.')">Удалить отмеченные</button></p>
+  </form>
+  {% else %}
+  <p>Помеченных на удаление документов нет.</p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block js %}<script>
+document.getElementById('check-all')?.addEventListener('change', e => {
+  document.querySelectorAll('input[name=doc]:not(:disabled)').forEach(c => c.checked = e.target.checked);
+});
+</script>{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}{% if receipt %}Изменение приёмки {{ receipt.number }}{% else %}Новая приёмка{% endif %}{% endblock %}
+{% block content %}
+<p><a class="link" href="{% if receipt %}{% url 'receipt_detail' receipt.pk %}{% else %}{% url 'receipt_list' %}{% endif %}">← {% if receipt %}К приёмке{% else %}К списку приёмок{% endif %}</a></p>
+<section class="card">
+  <p class="mut">Выберите поставщика и укажите номер УПД. Если поставка пришла по заказу — выберите заказ: его непринятые позиции сразу появятся в списке ниже, их можно поправить.
+    Можно также загрузить электронную ведомость поставщика или добавить товары вручную кнопкой «＋ Добавить».</p>
+  <form method="post" enctype="multipart/form-data" class="account-form" id="operation-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="msg error">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    <div class="grid g11">
+      {% for field in form.visible_fields %}
+      <div>{{ field.label_tag }} {{ field }}
+        {% if field.name == 'order' %}<span class="helptext" id="order-hint"></span>{% endif %}
+        {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
+      {% endfor %}
+    </div>
+    <h3 style="margin-top:18px">Ожидаемые позиции</h3>
+    {% if receipt %}<p class="mut">Строки, по которым уже отсканирован товар, при удалении из списка остаются в приёмке как «сверх ведомости» — отсканированное количество не теряется.</p>{% endif %}
+    {% include "warehouse/line_editor.html" %}
+    <p style="margin-top:16px"><button class="btn" type="submit">{% if receipt %}Сохранить изменения{% else %}Создать приёмку{% endif %}</button></p>
+  </form>
+</section>
+<style>#id_order,#id_supplier{width:100%;max-width:520px}</style>
+{% endblock %}
+{% block js %}
+{% include "warehouse/line_editor_dialog.html" %}
+<script>
+(() => {
+  const cfg = JSON.parse(document.getElementById('line-editor-config').textContent);
+  const orders = cfg.orders;
+  const orderSelect = document.getElementById('id_order'), supplierSelect = document.getElementById('id_supplier');
+  const hint = document.getElementById('order-hint'), file = document.getElementById('id_statement');
+  const createUrl = "{% url 'order_create' %}";
+
+  function filterOrders() {
+    let count = 0;
+    for (const option of orderSelect.options) {
+      if (!option.value) continue;
+      const info = orders[option.value];
+      const match = !supplierSelect.value || (info && String(info.supplier) === supplierSelect.value) || option.selected;
+      option.hidden = !match;
+      if (match && info) count++;
+    }
+    if (orderSelect.value && orders[orderSelect.value] && supplierSelect.value && String(orders[orderSelect.value].supplier) !== supplierSelect.value) orderSelect.value = '';
+    if (!supplierSelect.value) hint.textContent = `Открытых заказов: ${Object.keys(orders).length}. Выберите поставщика или заказ.`;
+    else if (count) hint.textContent = `У поставщика открытых заказов: ${count}.`;
+    else hint.innerHTML = `У этого поставщика нет открытых заказов — приёмка оформится без заказа. {% if can_manage %}<a class="link" href="${createUrl}">Создать заказ</a>{% endif %}`;
+  }
+
+  orderSelect.addEventListener('change', () => {
+    const info = orders[orderSelect.value];
+    window.lineEditor.removeOrigin('order');
+    if (!info) { filterOrders(); return; }
+    supplierSelect.value = info.supplier;
+    if (file && file.files.length) { hint.textContent = 'Строки возьмутся из загруженной ведомости.'; return; }
+    window.lineEditor.addItems(info.lines.map(l => ({item: l.item, qty: l.qty})), 'order');
+    filterOrders();
+    hint.textContent = info.lines.length ? `Из заказа ${info.number} добавлено позиций: ${info.lines.length}. Количества можно поправить.` : `По заказу ${info.number} всё уже принято.`;
+  });
+  supplierSelect.addEventListener('change', filterOrders);
+  file?.addEventListener('change', () => {
+    if (file.files.length && window.lineEditor.rows.some(r => r.origin === 'order')) {
+      window.lineEditor.removeOrigin('order');
+      hint.textContent = 'Строки из заказа убраны: ожидаемые количества возьмутся из ведомости.';
+    }
+  });
+  filterOrders();
+})();
+</script>
+{% endblock %}

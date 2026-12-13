@@ -1,0 +1,27 @@
+# Blueprint для Render: веб-сервис Django + база PostgreSQL (бесплатные тарифы).
+databases:
+  - name: detmir-db
+    plan: free
+    databaseName: detmir_db
+    user: detmir
+
+services:
+  - type: web
+    name: detmir-sklad
+    runtime: python
+    plan: free
+    buildCommand: "bash build.sh"
+    startCommand: "gunicorn detmir.wsgi:application --workers 2 --timeout 120"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: detmir-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DETMIR_DEMO_PASSWORD
+        sync: false
+      - key: DETMIR_RESEED
+        value: "0"

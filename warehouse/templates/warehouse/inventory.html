@@ -1,0 +1,70 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Инвентаризация {{ inv.number }}{% endblock %}
+{% block content %}
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px">
+  <a class="btn sec" href="{% url 'inventory_latest' %}">К списку инвентаризаций</a>
+  {% include "warehouse/status_tag.html" with d=inv %}
+  <span class="mut">{{ inv.created_at|date:"d.m.Y H:i" }}</span>
+</div>
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="card kpi"><div class="l">Зона</div><div class="v" style="font-size:18px">{{ inv.zone }}</div></div>
+  <div class="card kpi"><div class="l">Строк в описи</div><div class="v">{{ rows|length }}</div></div>
+  <div class="card kpi red"><div class="l">Строк с недостачей</div><div class="v">{{ shortage }}</div></div>
+  <div class="card kpi green"><div class="l">Строк с излишком</div><div class="v">{{ surplus }}</div></div>
+</div>
+{% if inv.comment %}<p class="mut">{{ inv.comment }}</p>{% endif %}
+{% include "warehouse/doc_actions.html" %}<div style="height:12px"></div>
+<div class="card">
+  {% if editable %}
+  <p class="mut">Введите фактические количества по каждой позиции. Если товар отсутствует, укажите 0.{% if unrecorded %} Не заполнено строк: {{ unrecorded }}.{% endif %}</p>
+  <form method="post" action="{% url 'inventory_detail' inv.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="inventory_counts" value="1">
+  {% endif %}
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>Ячейка</th><th>Позиция</th><th>Штрихкод</th><th class="r">Учётное</th><th class="r">Фактическое</th><th class="r">Отклонение</th></tr>
+        </thead>
+        <tbody>
+        {% for l, field in rows %}
+          <tr>
+            <td class="mono">{{ l.cell }}</td>
+            <td><a class="link" href="{% url 'sku_card' l.sku_id %}">{{ l.sku }}</a></td>
+            <td class="mono">{{ l.sku.barcode }}</td>
+            <td class="r">{{ l.book_qty }}</td>
+            <td class="r">
+              {% if editable %}
+                {{ field.as_widget }}
+                {% for error in field.errors %}<div class="tag bad" role="alert">{{ error }}</div>{% endfor %}
+              {% else %}
+                <b>{{ l.actual_qty|default_if_none:"—" }}</b>
+              {% endif %}
+            </td>
+            <td class="r">
+              {% with d=l.diff %}
+                {% if d == None %}—
+                {% elif d == 0 %}<span class="tag ok">0</span>
+                {% elif d < 0 %}<span class="tag bad">{{ d }}</span>
+                {% else %}<span class="tag warn">+{{ d }}</span>{% endif %}
+              {% endwith %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="mut">В описи пока нет строк.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px">
+      {% if editable and rows %}
+        <button class="btn sec" type="submit">Сохранить количества</button>
+        {% if can_manage %}<button class="btn green" type="submit" formaction="{% url 'inventory_post' inv.pk %}">Провести и скорректировать остатки</button>{% else %}<span class="mut">Опись проводит заведующий складом</span>{% endif %}
+      {% endif %}
+      {% if rows %}
+        <a class="btn sec" href="{% url 'inventory_inv3' inv.pk %}">Сформировать ИНВ-3 (PDF)</a>
+      {% endif %}
+    </div>
+  {% if editable %}</form>{% endif %}
+</div>
+{% endblock %}

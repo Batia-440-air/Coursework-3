@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%B8%3C/text%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Детские товары · Склад{% endblock %}</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--ink:#1f2433;--mut:#6b7280;--line:#e6e8ef;--acc:#e8576b;--acc2:#2bb39a;--warn:#f0a020;--side:#262b3d}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+.side{position:fixed;top:0;left:0;bottom:0;width:220px;background:var(--side);color:#cfd3e0;padding:18px 0;overflow-y:auto}
+.brand{padding:0 20px 18px;font-weight:700;font-size:18px;color:#fff;border-bottom:1px solid #353b52}
+.brand small{display:block;font-weight:400;font-size:12px;color:#9aa0b5;margin-top:2px}
+.side a{display:flex;gap:10px;align-items:center;padding:10px 20px;color:#cfd3e0;text-decoration:none}
+.side a:hover,.side a.on{background:#323850;color:#fff;border-left:3px solid var(--acc);padding-left:17px}
+.side .sec{padding:14px 20px 4px;font-size:11px;text-transform:uppercase;color:#7c8299;letter-spacing:.06em}
+.main{margin-left:220px;padding:22px 28px;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px;flex-wrap:wrap}
+.top h1{font-size:22px;margin:0}.user{color:var(--mut)}.user b{color:var(--ink)}
+.grid{display:grid;gap:16px}.g4{grid-template-columns:repeat(4,1fr)}.g2{grid-template-columns:2fr 1fr}.g11{grid-template-columns:1fr 1fr}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card h3{margin:0 0 12px;font-size:15px}
+.kpi .v{font-size:26px;font-weight:700;margin-top:6px}.kpi .l{color:var(--mut);font-size:12px}
+.kpi.red .v{color:var(--acc)}.kpi.green .v{color:var(--acc2)}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line);padding:8px 8px}
+td{padding:8px 8px;border-bottom:1px solid #f0f1f5;vertical-align:middle}tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;background:#eef0f5}
+.tag.ok{background:#dff5ef;color:#14806b}.tag.warn{background:#fff1d9;color:#a8650a}.tag.bad{background:#fde2e6;color:#b4243a}.tag.blue{background:#e1ecff;color:#2459c4}
+.btn{display:inline-block;background:var(--acc);color:#fff;border:0;border-radius:7px;padding:8px 14px;font-size:13px;cursor:pointer;text-decoration:none}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}.btn.green{background:var(--acc2)}
+input,select{border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px;background:#fff}
+.bar{height:8px;background:#eef0f5;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:10px}
+.bars div{flex:1;background:linear-gradient(#f28a99,var(--acc));border-radius:4px 4px 0 0;position:relative}
+.bars span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10px;color:var(--mut)}
+.bars em{position:absolute;top:-16px;left:0;right:0;text-align:center;font-size:10px;font-style:normal;color:var(--mut)}
+.msg{padding:10px 14px;border-radius:8px;margin-bottom:14px;background:#dff5ef;color:#14806b}.msg.error{background:#fde2e6;color:#b4243a}.msg.info{background:#e1ecff;color:#2459c4}
+.mut{color:var(--mut)}.r{text-align:right}.mono{font-family:Consolas,monospace;font-size:12px;white-space:nowrap}
+.bar{height:8px;background:#eef0f5;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc2)}
+.bar i.hi{background:var(--warn)}.bar i.full{background:var(--acc)}
+.user{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.user form{margin:0}
+.link{color:#2459a9;text-underline-offset:2px}
+.clickable-card{display:block;text-decoration:none;color:inherit}.clickable-card:hover{border-color:var(--acc)}
+.filters,.pagination,.page-links{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.filters{margin-bottom:14px}.filters input[type="search"]{width:min(320px,100%)}
+.pagination{margin-top:16px;justify-content:space-between}.table-wrap{overflow-x:auto}
+.account-form label{display:block;margin-bottom:5px}.account-form>div{margin-bottom:14px}
+.account-form input:not([type=checkbox]){width:min(100%,420px)}.account-form .errorlist{color:#b4243a}
+.account-form fieldset{border:1px solid var(--line);border-radius:7px;margin:0;padding:8px 12px}
+.account-form .helptext{display:block;color:var(--mut);font-size:12px;margin-top:5px}
+@media(max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}}
+@media(max-width:760px){
+  .side{position:static;width:100%;padding:0;display:flex;flex-wrap:wrap}
+  .side .brand{width:100%;padding:12px 16px}.side .sec{display:none}
+  .side a,.side a:hover,.side a.on{padding:8px 12px;border-left:0}
+  .main{margin:0;padding:16px}.g11{grid-template-columns:1fr}
+}
+tr.marked td:not(.st){color:#9aa0b5;text-decoration:line-through}tr.marked td a{color:#9aa0b5}
+.doc-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}.doc-actions form{margin:0}
+.doc-filters input[type=date]{padding:6px 8px}
+.badge{display:inline-block;min-width:18px;padding:0 6px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
+</style>
+</head>
+<body>
+{% with u=request.resolver_match.url_name %}
+<nav class="side">
+  <div class="brand">🧸 Детские товары<small>Склад отдела детской одежды</small></div>
+  <div class="sec">Обзор</div>
+  <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' %}on{% endif %}">📊 Панель склада</a>
+  <a href="{% url 'notifications' %}" class="{% if u == 'notifications' %}on{% endif %}">🔔 Уведомления{% if unread_notifications %} <span class="badge">{{ unread_notifications }}</span>{% endif %}</a>
+  {% if can_stock %}
+  <div class="sec">Складские операции</div>
+  <a href="{% url 'receipt_list' %}" class="{% if u == 'receipt_list' or u == 'receipt_detail' or u == 'receipt_create' or u == 'receipt_edit' %}on{% endif %}">📦 Приёмка</a>
+  <a href="{% url 'map' %}" class="{% if u == 'map' or u == 'cell_detail' %}on{% endif %}">🗺 Карта склада</a>
+  <a href="{% url 'transfers' %}" class="{% if u == 'transfers' or u == 'transfer_create' or u == 'transfer_detail' or u == 'transfer_edit' %}on{% endif %}">🔁 Перемещения</a>
+  <a href="{% url 'shipments' %}" class="{% if u == 'shipments' or u == 'shipment_create' or u == 'shipment_detail' or u == 'shipment_edit' %}on{% endif %}">🚚 Отгрузка</a>
+  <a href="{% url 'orders' %}" class="{% if u == 'orders' or u == 'order_create' or u == 'order_detail' or u == 'order_edit' %}on{% endif %}">🧾 Заказы поставщикам</a>
+  <div class="sec">Учёт и контроль</div>
+  <a href="{% url 'sku_list' %}" class="{% if u == 'sku_list' or u == 'sku_card' or u == 'product_create' or u == 'variant_add' %}on{% endif %}">👕 Товары и остатки</a>
+  <a href="{% url 'inventory_latest' %}" class="{% if u == 'inventory_latest' or u == 'inventory_detail' or u == 'inventory_create' %}on{% endif %}">📋 Инвентаризация</a>
+  <a href="{% url 'journal' %}" class="{% if u == 'journal' %}on{% endif %}">📒 Журнал движения</a>
+  {% endif %}
+  {% if can_manage %}
+  <a href="{% url 'writeoffs' %}" class="{% if u == 'writeoffs' or u == 'writeoff_create' or u == 'writeoff_detail' or u == 'writeoff_edit' %}on{% endif %}">🗑 Списание</a>
+  <a href="{% url 'suppliers' %}" class="{% if u == 'suppliers' or u == 'supplier_create' or u == 'supplier_edit' %}on{% endif %}">🏭 Поставщики</a>
+  <a href="{% url 'reports' %}" class="{% if u == 'reports' %}on{% endif %}">📈 Отчёты</a>
+  {% endif %}
+  {% if can_manage_users %}
+  <div class="sec">Администрирование</div>
+  <a href="{% url 'user_list' %}" class="{% if u == 'user_list' or u == 'user_create' or u == 'user_edit' %}on{% endif %}">👥 Пользователи</a>
+  <a href="{% url 'marked_documents' %}" class="{% if u == 'marked_documents' %}on{% endif %}">🗑 Удаление помеченных</a>
+  <a href="{% url 'admin:index' %}">🗂 Справочники товаров и ячеек</a>
+  {% endif %}
+</nav>
+{% endwith %}
+<main class="main">
+  <div class="top"><h1>{% block h1 %}{% endblock %}</h1>
+    <div class="user">
+      <span><a class="link" href="{% url 'profile' %}">{{ request.user.get_full_name|default:request.user.username }}</a>
+        {% if warehouse_roles %} · <b>{{ warehouse_roles }}</b>{% endif %}
+      </span>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn sec">Выйти</button></form>
+    </div>
+  </div>
+  {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+{% block js %}{% endblock %}
+</body>
+</html>

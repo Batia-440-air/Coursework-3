@@ -1,0 +1,32 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}{% if target %}Учётная запись {{ target.username }}{% else %}Добавить пользователя{% endif %}{% endblock %}
+{% block content %}
+<p><a class="link" href="{% url 'user_list' %}">← К списку пользователей</a></p>
+<div class="grid {% if target %}g11{% endif %}">
+  <section class="card">
+    {% if target %}<h3>Данные пользователя</h3>{% endif %}
+    <form method="post" class="account-form">
+      {% csrf_token %}
+      {{ details.as_div }}
+      <button class="btn" name="action" value="details" type="submit">
+        {% if target %}Сохранить изменения{% else %}Создать учётную запись{% endif %}
+      </button>
+    </form>
+  </section>
+  {% if target %}
+  <section class="card">
+    <h3>Пароль</h3>
+    {% if password %}
+      <p class="mut">После сброса пользователю нужно будет войти заново.</p>
+      <form method="post" class="account-form">
+        {% csrf_token %}
+        {{ password.as_div }}
+        <button class="btn sec" name="action" value="password" type="submit">Установить новый пароль</button>
+      </form>
+    {% else %}
+      <a class="link" href="{% url 'profile' %}">Изменить свой пароль в профиле</a>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Уведомления{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+    <a class="btn sec" href="{% url 'notifications' %}">Все</a>
+    <a class="btn sec" href="?filter=unread">Непрочитанные ({{ unread_total }})</a>
+    {% if unread_total %}<form method="post" action="{% url 'notifications_read' %}">{% csrf_token %}<button class="btn">Отметить все прочитанными</button></form>{% endif %}
+  </div>
+  <table><tr><th style="width:140px">Дата</th><th style="width:130px">Уровень</th><th>Сообщение</th><th style="width:120px"></th></tr>
+  {% for n in items %}<tr><td>{{ n.created_at|date:"d.m.Y H:i" }}</td>
+    <td><span class="tag {% if n.level == 'crit' %}bad{% elif n.level == 'warn' %}warn{% else %}blue{% endif %}">{{ n.get_level_display }}</span></td>
+    <td>{% if not n.is_read %}<b>{{ n.text }}</b>{% else %}<span class="mut">{{ n.text }}</span>{% endif %}</td>
+    <td class="r">{% if not n.is_read %}<form method="post" action="{% url 'notifications_read' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ n.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sec" style="padding:4px 10px">Прочитано</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="mut">Уведомлений нет.</td></tr>{% endfor %}</table>
+  {% include "warehouse/pagination.html" %}
+</div>
+{% endblock %}

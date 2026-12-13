@@ -1,0 +1,30 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Отгрузка {{ s.number }}{% endblock %}
+{% block content %}
+<section class="card">
+  <div style="display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap">
+    <a class="link" href="{% url 'shipments' %}">← К отгрузкам</a>
+    <span>{% include "warehouse/status_tag.html" with d=s %}</span>
+  </div>
+  <p><b>{{ s.get_kind_display }}</b> · получатель: {{ s.supplier|default:s.recipient }}<br>
+     Основание: {{ s.basis }} · {{ s.created_at|date:"d.m.Y H:i" }} · оформил: {{ s.author.get_full_name|default:s.author.username }}</p>
+  <h3>Лист подбора</h3>
+  <table>
+    <thead><tr><th>Ячейка</th><th>Артикул</th><th>Позиция</th><th>Штрихкод</th><th class="r">Взять, шт.</th></tr></thead>
+    <tbody>
+    {% for line in lines %}
+      <tr><td class="mono"><b><a class="link" href="{% url 'cell_detail' line.cell_id %}">{{ line.cell }}</a></b></td><td class="mono">{{ line.sku.product.article }}</td><td><a class="link" href="{% url 'sku_card' line.sku_id %}">{{ line.sku }}</a></td>
+        <td class="mono">{{ line.sku.barcode }}</td><td class="r">{{ line.qty }}</td></tr>
+    {% endfor %}
+    <tr><td colspan="4" class="r"><b>Итого</b></td><td class="r"><b>{{ units }}</b></td></tr>
+    </tbody>
+  </table>
+  {% include "warehouse/doc_actions.html" %}
+  <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+    {% if s.status == 'draft' or s.status == 'progress' %}{% if not s.deletion_mark %}
+    <form method="post" action="{% url 'shipment_post' s.pk %}">{% csrf_token %}<button class="btn green">Товар собран — провести отгрузку</button></form>
+    {% endif %}{% endif %}
+    <a class="btn sec" href="{% url 'shipment_waybill' s.pk %}">Скачать накладную (PDF)</a>
+  </div>
+</section>
+{% endblock %}

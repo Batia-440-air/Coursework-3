@@ -1,0 +1,70 @@
+{% extends "warehouse/base.html" %}{% load humanize %}
+{% block h1 %}Отчёты склада{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:16px">
+  <form method="get" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+    <div><label for="r">Отчёт</label><br>
+      <select id="r" name="report" onchange="this.form.submit()">
+        {% for key, title in reports.items %}<option value="{{ key }}" {% if key == report %}selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select></div>
+    {% if report != 'stock' %}
+    <div><label for="d">Период</label><br>
+      <select id="d" name="days" onchange="this.form.submit()">
+        {% for p in periods %}<option value="{{ p }}" {% if p == days %}selected{% endif %}>последние {{ p }} дн.</option>{% endfor %}
+      </select></div>
+    {% endif %}
+    <div style="display:flex;gap:8px">
+      <a class="btn sec" href="{% url 'report_export' 'xlsx' %}?report={{ report }}&days={{ days }}">⬇ Excel</a>
+      <a class="btn sec" href="{% url 'report_export' 'pdf' %}?report={{ report }}&days={{ days }}">⬇ PDF</a>
+    </div>
+  </form>
+</div>
+
+{% if report == 'abc' %}
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="card kpi"><div class="l">Группа A (80 % стоимости выдачи)</div><div class="v" style="color:#14806b">{{ data.groups.A }} мод.</div></div>
+  <div class="card kpi"><div class="l">Группа B (15 %)</div><div class="v" style="color:#a8650a">{{ data.groups.B }} мод.</div></div>
+  <div class="card kpi"><div class="l">Группа C (5 %)</div><div class="v" style="color:#b4243a">{{ data.groups.C }} мод.</div></div>
+  <div class="card kpi"><div class="l">Оборачиваемость запаса</div><div class="v">{{ data.turnover|default:"—" }} дн.</div></div>
+</div>
+<div class="card"><h3>ABC-анализ моделей по выдаче в торговый зал за {{ days }} дн.</h3>
+<p class="mut">Стоимость выдачи считается по розничным ценам. Группа A — модели, дающие первые 80 % стоимости, B — следующие 15 %, C — остальные 5 %. Оборачиваемость — сколько дней хватит текущего запаса при средней отгрузке за последние 30 дней.</p>
+<div class="table-wrap"><table>
+<tr><th>Артикул</th><th>Модель</th><th>Категория</th><th class="r">Выдано, шт.</th><th class="r">Стоимость, ₽</th><th class="r">Доля, %</th><th class="r">Накопл., %</th><th>Группа</th><th style="width:140px"></th></tr>
+{% for r in data.data %}<tr><td class="mono">{{ r.article }}</td><td>{{ r.name }}</td><td class="mut">{{ r.category }}</td><td class="r">{{ r.qty }}</td><td class="r">{{ r.value|floatformat:"0g" }}</td><td class="r">{{ r.share }}</td><td class="r">{{ r.cum }}</td>
+<td><span class="tag {% if r.group == 'A' %}ok{% elif r.group == 'B' %}warn{% else %}bad{% endif %}">{{ r.group }}</span></td><td><div class="bar"><i style="width:{{ r.cum|floatformat:0 }}%"></i></div></td></tr>
+{% empty %}<tr><td colspan="9" class="mut">За период не было выдачи в торговый зал.</td></tr>{% endfor %}
+</table></div></div>
+
+{% elif report == 'stock' %}
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="card kpi"><div class="l">Изделий на складе</div><div class="v">{{ data.total.units|intcomma }}</div></div>
+  <div class="card kpi"><div class="l">Позиций в наличии</div><div class="v">{{ data.total.positions }}</div></div>
+  <div class="card kpi"><div class="l">Запас в закупочных ценах</div><div class="v">{{ data.total.purchase|floatformat:"0g" }} ₽</div></div>
+  <div class="card kpi"><div class="l">Запас в розничных ценах</div><div class="v">{{ data.total.retail|floatformat:"0g" }} ₽</div></div>
+</div>
+<div class="card"><h3>Остатки по категориям</h3>
+<div class="table-wrap"><table>
+<tr><th>Категория</th><th class="r">Моделей</th><th class="r">Позиций в наличии</th><th class="r">Штук</th><th class="r">Доля, %</th><th class="r">Закуп., ₽</th><th class="r">Розн., ₽</th><th style="width:140px"></th></tr>
+{% for r in data.data %}<tr><td>{{ r.category }}</td><td class="r">{{ r.models }}</td><td class="r">{{ r.positions }}</td><td class="r">{{ r.units }}</td><td class="r">{{ r.share }}</td><td class="r">{{ r.purchase|floatformat:"0g" }}</td><td class="r">{{ r.retail|floatformat:"0g" }}</td><td><div class="bar"><i style="width:{{ r.share|floatformat:0 }}%"></i></div></td></tr>{% endfor %}
+<tr><th>Итого</th><th class="r">{{ data.total.models }}</th><th class="r">{{ data.total.positions }}</th><th class="r">{{ data.total.units }}</th><th class="r">100</th><th class="r">{{ data.total.purchase|floatformat:"0g" }}</th><th class="r">{{ data.total.retail|floatformat:"0g" }}</th><th></th></tr>
+</table></div></div>
+
+{% elif report == 'suppliers' %}
+<div class="card"><h3>Заказы и поставки по поставщикам за {{ days }} дн.</h3>
+<p class="mut">Ожидалось и принято — по проведённым приёмкам. Точность — доля строк приёмки, где принятое количество совпало с ведомостью.</p>
+<div class="table-wrap"><table>
+<tr><th>Поставщик</th><th class="r">Заказов</th><th class="r">Выполнено</th><th class="r">Приёмок</th><th class="r">Ожидалось, шт.</th><th class="r">Принято, шт.</th><th class="r">Недостача</th><th class="r">Излишек</th><th class="r">Точность, %</th></tr>
+{% for r in data.data %}<tr><td>{{ r.supplier }}</td><td class="r">{{ r.orders }}</td><td class="r">{{ r.orders_done }}</td><td class="r">{{ r.receipts }}</td><td class="r">{{ r.expected }}</td><td class="r">{{ r.accepted }}</td>
+<td class="r">{% if r.shortage %}<span class="tag bad">{{ r.shortage }}</span>{% else %}0{% endif %}</td><td class="r">{% if r.surplus %}<span class="tag warn">{{ r.surplus }}</span>{% else %}0{% endif %}</td><td class="r">{{ r.accuracy|default:"—" }}</td></tr>{% endfor %}
+</table></div></div>
+
+{% else %}
+<div class="card"><h3>Движение товаров за {{ days }} дн.</h3>
+<p class="mut">По электронному журналу движения: сколько записей каждого вида и сколько изделий прошло через склад.</p>
+<div class="table-wrap"><table>
+<tr><th>Операция</th><th class="r">Записей / документов</th><th class="r">Штук</th></tr>
+{% for row in data.rows %}<tr><td{% if row.0|slice:":6" == "в т. ч" %} style="padding-left:28px" class="mut"{% endif %}>{{ row.0 }}</td><td class="r">{{ row.1 }}</td><td class="r">{{ row.2 }}</td></tr>{% endfor %}
+</table></div></div>
+{% endif %}
+{% endblock %}

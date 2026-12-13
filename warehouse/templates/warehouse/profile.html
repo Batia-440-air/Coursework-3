@@ -1,0 +1,23 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Настройки профиля{% endblock %}
+{% block content %}
+<div class="grid g11">
+  <section class="card">
+    <h3>Личные данные</h3>
+    <p class="mut">Логин: <b>{{ request.user.username }}</b>{% if warehouse_roles %} · {{ warehouse_roles }}{% endif %}</p>
+    <form method="post" class="account-form">
+      {% csrf_token %}
+      {{ details.as_div }}
+      <button class="btn" type="submit" name="action" value="details">Сохранить профиль</button>
+    </form>
+  </section>
+  <section class="card">
+    <h3>Сменить пароль</h3>
+    <form method="post" class="account-form">
+      {% csrf_token %}
+      {{ password.as_div }}
+      <button class="btn" type="submit" name="action" value="password">Изменить пароль</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

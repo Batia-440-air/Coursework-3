@@ -1,0 +1,32 @@
+{% extends "warehouse/base.html" %}{% load humanize %}
+{% block h1 %}Акт списания {{ w.number }}{% endblock %}
+{% block content %}
+<section class="card">
+  <div style="display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap">
+    <a class="link" href="{% url 'writeoffs' %}">← К актам списания</a>
+    <span>{% include "warehouse/status_tag.html" with d=w %}</span>
+  </div>
+  <p>Причина: <b>{{ w.get_reason_display }}</b> · {{ w.created_at|date:"d.m.Y H:i" }}<br>
+     Составил: {{ w.author.get_full_name|default:w.author.username }}</p>
+  {% if w.comment %}<p class="mut">{{ w.comment }}</p>{% endif %}
+  <table>
+    <thead><tr><th>Артикул</th><th>Позиция</th><th>Штрихкод</th><th>Ячейка</th><th class="r">Кол-во</th><th class="r">Цена, ₽</th><th class="r">Сумма, ₽</th></tr></thead>
+    <tbody>
+    {% for line in lines %}
+      <tr><td class="mono">{{ line.sku.product.article }}</td><td><a class="link" href="{% url 'sku_card' line.sku_id %}">{{ line.sku }}</a></td><td class="mono">{{ line.sku.barcode }}</td>
+        <td class="mono"><a class="link" href="{% url 'cell_detail' line.cell_id %}">{{ line.cell }}</a></td><td class="r">{{ line.qty }}</td>
+        <td class="r">{{ line.sku.product.purchase_price|floatformat:"2g" }}</td>
+        <td class="r">{{ line.amount|floatformat:"2g" }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="mut">В акте нет позиций.</td></tr>{% endfor %}
+    <tr><td colspan="6" class="r"><b>Итого</b></td><td class="r"><b>{{ total|floatformat:"2g" }}</b></td></tr>
+    </tbody>
+  </table>
+  {% include "warehouse/doc_actions.html" %}
+  <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+    {% if w.status == 'draft' or w.status == 'progress' %}{% if lines and not w.deletion_mark %}
+    <form method="post" action="{% url 'writeoff_post' w.pk %}">{% csrf_token %}<button class="btn green">Провести и списать с остатков</button></form>
+    {% endif %}{% endif %}
+    <a class="btn sec" href="{% url 'writeoff_act' w.pk %}">Скачать акт ТОРГ-16 (PDF)</a>
+  </div>
+</section>
+{% endblock %}

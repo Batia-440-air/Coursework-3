@@ -1,0 +1,16 @@
+{% comment %}Кнопки «Изменить» и «Пометить на удаление» на карточке документа. Параметры: doc_state.{% endcomment %}
+{% if doc_state.marked %}
+<div class="msg error" style="margin:12px 0 0">🗑 Документ помечен на удаление. Он не участвует в учёте, его нельзя изменить или провести.
+  {% if doc_state.can_change %}Снимите пометку, чтобы продолжить работу.{% endif %}
+  {% if can_manage_users %} Окончательно удалить можно в разделе <a class="link" href="{% url 'marked_documents' %}">«Удаление помеченных»</a>.{% endif %}</div>
+{% endif %}
+{% if doc_state.can_change %}
+<div class="doc-actions">
+  {% if doc_state.edit_url %}<a class="btn sec" href="{{ doc_state.edit_url }}">✏️ Изменить</a>{% endif %}
+  {% if doc_state.marked %}
+  <form method="post" action="{{ doc_state.mark_url }}">{% csrf_token %}<button class="btn sec">↩ Снять пометку на удаление</button></form>
+  {% elif doc_state.can_mark %}
+  <form method="post" action="{{ doc_state.mark_url }}" onsubmit="return confirm('Пометить документ на удаление? Он перестанет участвовать в учёте; пометку можно будет снять.')">{% csrf_token %}<button class="btn sec">🗑 Пометить на удаление</button></form>
+  {% elif doc_state.mark_reason and not doc_state.posted %}<span class="mut" style="font-size:12px">{{ doc_state.mark_reason }}</span>{% endif %}
+</div>
+{% endif %}

@@ -1,0 +1,37 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Перемещение {{ transfer.number }}{% endblock %}
+{% block content %}
+<section class="card">
+  <div style="display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap">
+    <a class="link" href="{% url 'transfers' %}">← К перемещениям</a>
+    <span>{% include "warehouse/status_tag.html" with d=transfer %}</span>
+  </div>
+  <p>
+    {{ transfer.get_reason_display }} · {{ transfer.created_at|date:"d.m.Y H:i" }}<br>
+    Ответственный: {{ transfer.author.get_full_name|default:transfer.author.username }}
+  </p>
+  {% if transfer.comment %}<p>{{ transfer.comment }}</p>{% endif %}
+  <table>
+    <thead><tr><th>Артикул</th><th>Позиция</th><th>Из ячейки</th><th>В ячейку</th><th class="r">Кол-во</th></tr></thead>
+    <tbody>
+    {% for line in transfer.lines.all %}
+      <tr>
+        <td class="mono">{{ line.sku.product.article }}</td>
+        <td><a class="link" href="{% url 'sku_card' line.sku_id %}">{{ line.sku }}</a></td>
+        <td class="mono"><a class="link" href="{% url 'cell_detail' line.cell_from_id %}">{{ line.cell_from }}</a></td>
+        <td class="mono"><a class="link" href="{% url 'cell_detail' line.cell_to_id %}">{{ line.cell_to }}</a></td>
+        <td class="r">{{ line.qty }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="5" class="mut">В документе нет позиций.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% include "warehouse/doc_actions.html" %}
+  {% if transfer.status == 'draft' or transfer.status == 'progress' %}
+    {% if transfer.lines.all and not transfer.deletion_mark %}
+    <form method="post" action="{% url 'transfer_post' transfer.pk %}" style="margin-top:16px">
+      {% csrf_token %}<button class="btn green">Провести перемещение</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

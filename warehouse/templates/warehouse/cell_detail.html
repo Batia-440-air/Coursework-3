@@ -1,0 +1,42 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Ячейка {{ cell.code }}{% endblock %}
+{% block content %}
+<p><a class="link" href="{% url 'map' %}">← К карте склада</a>
+  <span class="mut" style="margin-left:14px">Ячейки зоны:</span>
+  {% for pk, code in neighbours %}{% if pk == cell.pk %}<b class="mono" style="margin:0 3px">{{ code }}</b>{% else %}<a class="link mono" style="margin:0 3px" href="{% url 'cell_detail' pk %}">{{ code }}</a>{% endif %}{% endfor %}</p>
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="card kpi"><div class="l">Зона</div><div class="v" style="font-size:15px">{{ cell.zone.name }}</div></div>
+  <div class="card kpi"><div class="l">Способ хранения</div><div class="v" style="font-size:15px">{{ cell.get_storage_display }}</div></div>
+  <div class="card kpi"><div class="l">Занято / вместимость</div><div class="v">{{ occ }} / {{ cell.capacity }}</div><div class="bar" style="margin-top:8px"><i class="{% if pct >= 90 %}full{% elif pct >= 70 %}hi{% endif %}" style="width:{{ pct }}%"></i></div></div>
+  <div class="card kpi green"><div class="l">Свободно, шт.</div><div class="v">{{ free }}</div></div>
+</div>
+<div class="card" style="margin-bottom:16px">
+  <h3>Товары в ячейке ({{ stocks|length }} поз.)</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Артикул</th><th>Позиция</th><th>Категория</th><th>Штрихкод</th><th class="r">Количество</th><th></th></tr></thead>
+    <tbody>
+    {% for st in stocks %}
+      <tr><td class="mono">{{ st.sku.product.article }}</td><td><a class="link" href="{% url 'sku_card' st.sku_id %}">{{ st.sku }}</a></td><td class="mut">{{ st.sku.product.category }}</td>
+        <td class="mono">{{ st.sku.barcode }}</td><td class="r"><b>{{ st.qty }}</b></td>
+        <td class="r" style="white-space:nowrap"><a class="link" href="{% url 'transfer_create' %}?sku={{ st.sku_id }}&cell={{ cell.pk }}">Переместить</a>
+          {% if can_manage %} · <a class="link" href="{% url 'writeoff_create' %}?sku={{ st.sku_id }}&cell={{ cell.pk }}">Списать</a>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6" class="mut">Ячейка пуста.</td></tr>{% endfor %}
+    {% if stocks %}<tr><td colspan="4" class="r"><b>Итого</b></td><td class="r"><b>{{ occ }}</b></td><td></td></tr>{% endif %}
+    </tbody>
+  </table></div>
+</div>
+<div class="card">
+  <h3>Последние операции по ячейке</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Дата</th><th>Операция</th><th>Позиция</th><th>Откуда → куда</th><th class="r">Кол-во</th><th>Документ</th><th>Пользователь</th></tr></thead>
+    <tbody>
+    {% for m in movements %}
+      <tr><td>{{ m.created_at|date:"d.m.Y H:i" }}</td><td>{{ m.get_move_type_display }}</td><td><a class="link" href="{% url 'sku_card' m.sku_id %}">{{ m.sku }}</a></td>
+        <td class="mono">{{ m.cell_from|default:"—" }} → {{ m.cell_to|default:"—" }}</td><td class="r">{% if m.cell_to_id == cell.pk %}+{% else %}−{% endif %}{{ m.qty }}</td>
+        <td class="mono">{% if m.doc_url %}<a class="link" href="{{ m.doc_url }}">{{ m.document }}</a>{% else %}{{ m.document }}{% endif %}</td><td>{{ m.user.get_full_name|default:m.user.username }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="mut">Операций по ячейке ещё не было.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p style="margin-top:10px"><a class="link" href="{% url 'journal' %}?cell={{ cell.code|urlencode }}">Вся история ячейки в журнале движения →</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% comment %}Табличная часть документа. Внутри формы: {% include "warehouse/line_editor.html" with lines=lines %}; после формы — line_editor_dialog.html.{% endcomment %}
+{{ lines.management_form }}
+{% if editor.summary %}<div class="msg error">Исправьте строки:<br>{% for e in editor.summary %}{{ e }}<br>{% endfor %}</div>{% endif %}
+{% if lines.non_form_errors %}<div class="msg error">{% for e in lines.non_form_errors %}{{ e }} {% endfor %}</div>{% endif %}
+<div class="le" id="line-editor">
+  <div class="le-toolbar">
+    <button type="button" class="btn" id="le-add">＋ Добавить</button>
+    <input type="search" id="le-quick" autocomplete="off" placeholder="Штрихкод или артикул + Enter — добавить сразу" aria-label="Быстрое добавление по штрихкоду">
+    <span class="mut" id="le-quick-msg" role="status"></span>
+  </div>
+  <div class="table-wrap">
+    <table class="le-table"><thead id="le-head"></thead><tbody id="le-body"></tbody><tfoot id="le-foot"></tfoot></table>
+  </div>
+  <p class="mut le-empty" id="le-empty">Список пуст. Нажмите «＋ Добавить», отметьте нужные товары и укажите количество.</p>
+</div>

@@ -1,0 +1,37 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Пользователи{% endblock %}
+{% block content %}
+<section class="card">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" placeholder="Логин, имя или email" aria-label="Поиск пользователей">
+    <button class="btn sec">Найти</button>
+    {% if q %}<a class="link" href="{% url 'user_list' %}">Сбросить</a>{% endif %}
+    <a class="btn" href="{% url 'user_create' %}" style="margin-inline-start:auto">Добавить пользователя</a>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Логин</th><th>Имя</th><th>Email</th><th>Роли</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {% for account, roles, editable in rows %}
+        <tr>
+          <td><b>{{ account.username }}</b>{% if account.pk == request.user.pk %} <span class="mut">· Вы</span>{% endif %}</td>
+          <td>{{ account.get_full_name|default:"—" }}</td>
+          <td>{{ account.email|default:"—" }}</td>
+          <td>
+            {% if account.is_superuser %}<span class="tag blue">Суперпользователь</span>
+            {% elif account.is_staff %}<span class="tag blue">Справочники</span>{% endif %}
+            {% if roles %}{{ roles }}{% elif not account.is_staff and not account.is_superuser %}—{% endif %}
+          </td>
+          <td>{% if account.is_active %}<span class="tag ok">Активен</span>{% else %}<span class="tag">Отключён</span>{% endif %}</td>
+          <td>
+            {% if editable %}<a class="link" href="{% url 'user_edit' account.pk %}">Изменить</a>
+            {% else %}<span class="mut">Доступно суперпользователю</span>{% endif %}
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="6" class="mut">Пользователи не найдены.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "warehouse/pagination.html" %}
+</section>
+{% endblock %}

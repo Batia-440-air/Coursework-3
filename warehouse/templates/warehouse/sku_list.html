@@ -1,0 +1,30 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Товары и остатки{% endblock %}
+{% block content %}
+<div class="card">
+{% if can_manage %}<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+  <a class="btn" href="{% url 'product_create' %}">＋ Новая модель</a>
+  <span class="mut">При расширении ассортимента: модель с размерами и цветами, штрихкоды присваиваются автоматически.</span>
+</div>{% endif %}
+<form class="filters" method="get">
+ <input type="search" name="q" value="{{ q }}" placeholder="Артикул, название или штрихкод" aria-label="Поиск товара" autofocus>
+ <select name="cat" aria-label="Категория"><option value="">Все категории</option>{% for c in cats %}<option value="{{ c.pk }}" {% if cat == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+ <select name="supplier" aria-label="Поставщик"><option value="">Все поставщики</option>{% for s in suppliers %}<option value="{{ s.pk }}" {% if supplier == s.pk|stringformat:"d" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+ <select name="state" aria-label="Остаток"><option value="">Любой остаток</option>
+   <option value="ok" {% if state == 'ok' %}selected{% endif %}>В норме</option>
+   <option value="low" {% if state == 'low' %}selected{% endif %}>На минимуме или ниже</option>
+   <option value="none" {% if state == 'none' %}selected{% endif %}>Нет в наличии</option></select>
+ <button class="btn sec">Найти</button>
+ {% if active %}<a class="link" href="{% url 'sku_list' %}">Сбросить</a>{% endif %}
+</form>
+<div class="table-wrap">
+<table><tr><th>Артикул</th><th>Наименование</th><th>Размер</th><th>Цвет</th><th>Штрихкод изделия</th><th>Короб (шт.)</th><th class="r">Ячеек</th><th class="r">Остаток</th><th class="r">Мин.</th><th>Статус</th></tr>
+{% for sku in page_obj %}<tr><td class="mono">{{ sku.product.article }}</td><td><a class="link" href="{% url 'sku_card' sku.pk %}">{{ sku.product.name }}</a></td><td>{{ sku.size }}</td><td>{{ sku.color }}</td><td class="mono">{{ sku.barcode }}</td>
+<td class="mono">{% if sku.box_barcode %}{{ sku.box_barcode }} ({{ sku.box_qty }}){% else %}—{% endif %}</td><td class="r">{{ sku.cells }}</td><td class="r"><b>{{ sku.total }}</b></td><td class="r mut">{{ sku.min_stock }}</td>
+<td>{% if sku.total == 0 %}<span class="tag bad">Нет в наличии</span>{% elif sku.total <= sku.min_stock %}<span class="tag warn">На минимуме или ниже</span>{% else %}<span class="tag ok">В норме</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="10" class="mut">Товары не найдены.</td></tr>{% endfor %}
+</table>
+</div>
+{% include "warehouse/pagination.html" %}
+</div>
+{% endblock %}

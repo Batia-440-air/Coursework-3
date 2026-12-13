@@ -1,0 +1,53 @@
+{% extends "warehouse/base.html" %}{% load humanize %}
+{% block h1 %}Заказы поставщикам{% endblock %}
+{% block content %}
+<div class="grid">
+<section class="card">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+    {% if can_manage %}<a class="btn" href="{% url 'order_create' %}">Создать заказ</a>{% endif %}
+    <span class="mut">Заказ можно изменить, пока по нему не начата приёмка.</span>
+  </div>
+  {% include "warehouse/filters_panel.html" %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Номер</th><th>Дата</th><th>Поставщик</th><th>Ожидается</th><th class="r">Штук</th><th class="r">Сумма, ₽</th><th>Тип</th><th>Статус</th></tr></thead>
+    <tbody>
+      {% for o in orders %}
+      <tr{% if o.deletion_mark %} class="marked"{% endif %}>
+        <td><a class="link" href="{% url 'order_detail' o.pk %}">{{ o.number }}</a></td>
+        <td>{{ o.created_at|date:"d.m.Y" }}</td>
+        <td>{{ o.supplier }}</td>
+        <td>{{ o.expected_date|date:"d.m.Y"|default:"—" }}</td>
+        <td class="r">{{ o.units|default:0 }}</td>
+        <td class="r">{{ o.total_amount|default_if_none:0|floatformat:"2g" }}</td>
+        <td>{% if o.auto_created %}<span class="tag blue">авто</span>{% else %}<span class="tag">ручной</span>{% endif %}</td>
+        <td class="st">{% include "warehouse/status_tag.html" with d=o %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" class="mut">Заказов нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "warehouse/pagination.html" %}
+</section>
+{% if filters.status != 'done' and filters.status != 'cancel' %}
+<section class="card">
+  <h3>Позиции ниже точки заказа ({{ deficits|length }})</h3>
+  <p class="mut">Точка заказа = минимальный остаток + средняя выдача в торговый зал за 30 дней × срок поставки поставщика. Учитывается товар, уже заказанный и ещё не принятый. Количество к заказу доводит остаток до максимального целыми коробами.</p>
+  <table>
+    <thead><tr><th>Позиция</th><th>Поставщик</th><th class="r">Остаток</th><th class="r">В пути</th><th class="r">Точка заказа</th><th class="r">К заказу</th></tr></thead>
+    <tbody>
+      {% for d in deficits|slice:":12" %}
+      <tr><td>{{ d.sku }}</td><td class="mut">{{ d.sku.product.supplier }}</td><td class="r"><span class="tag {% if d.stock == 0 %}bad{% else %}warn{% endif %}">{{ d.stock }}</span></td><td class="r">{{ d.transit }}</td><td class="r">{{ d.rop }}</td><td class="r"><b>{{ d.order_qty }}</b></td></tr>
+      {% empty %}<tr><td colspan="6" class="mut">Все остатки выше точки заказа.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if deficits|length > 12 %}<p class="mut">Показаны первые 12 позиций. Автоматический заказ учитывает весь список.</p>{% endif %}
+  {% if deficits and can_manage %}
+  <form method="post" action="{% url 'auto_orders' %}" style="margin-top:14px">
+    {% csrf_token %}<button class="btn sec">Сформировать заказы автоматически</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

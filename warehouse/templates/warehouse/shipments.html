@@ -1,0 +1,22 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Отгрузка товара со склада{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+    <a class="btn" href="{% url 'shipment_create' %}">Создать отгрузку</a>
+    <span class="mut">Выдача в торговый зал, передача в другой магазин или возврат поставщику.</span>
+  </div>
+  {% include "warehouse/filters_panel.html" %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Номер</th><th>Дата</th><th>Вид</th><th>Получатель</th><th>Основание</th><th class="r">Единиц</th><th>Статус</th></tr></thead>
+    <tbody>
+    {% for s in shipments %}
+      <tr{% if s.deletion_mark %} class="marked"{% endif %}><td><a class="link" href="{% url 'shipment_detail' s.pk %}">{{ s.number }}</a></td><td>{{ s.created_at|date:"d.m.Y H:i" }}</td>
+        <td>{{ s.get_kind_display }}</td><td>{{ s.supplier|default:s.recipient }}</td><td>{{ s.basis }}</td><td class="r">{{ s.units|default:0 }}</td>
+        <td class="st">{% include "warehouse/status_tag.html" with d=s %}</td></tr>
+    {% empty %}<tr><td colspan="7" class="mut">Отгрузки не найдены.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% include "warehouse/pagination.html" %}
+</div>
+{% endblock %}

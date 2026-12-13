@@ -1,0 +1,33 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Электронный журнал движения товаров{% endblock %}
+{% block content %}
+<div class="card">
+<form class="filters" method="get">
+  <select name="type" aria-label="Тип операции">
+    <option value="">Все операции ({{ all_count }})</option>
+    {% for code, label, count in types %}<option value="{{ code }}" {% if t == code %}selected{% endif %}>{{ label }} ({{ count }})</option>{% endfor %}
+  </select>
+  <input type="search" name="q" value="{{ q }}" placeholder="Документ, товар или штрихкод" aria-label="Поиск по журналу">
+  <input type="search" name="cell" value="{{ cell }}" placeholder="Ячейка, напр. А-03-1" style="width:150px" aria-label="Ячейка">
+  <select name="user" aria-label="Пользователь"><option value="">Все пользователи</option>
+    {% for u in users %}<option value="{{ u.pk }}" {% if user_id == u.pk|stringformat:"d" %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select>
+  <label class="mut" style="font-size:13px">с <input type="date" name="from" value="{{ date_from }}"></label>
+  <label class="mut" style="font-size:13px">по <input type="date" name="to" value="{{ date_to }}"></label>
+  <button class="btn sec">Показать</button>
+  {% if active %}<a class="link" href="{% url 'journal' %}">Сбросить</a>{% endif %}
+</form>
+<p class="mut" style="font-size:12px;margin-top:-4px">Номер документа, позиция и ячейки — ссылки: нажмите, чтобы открыть документ, карточку товара или ячейку.</p>
+<div class="table-wrap">
+<table><tr><th>Дата и время</th><th>Операция</th><th>Позиция</th><th>Откуда</th><th>Куда</th><th class="r">Кол-во</th><th>Документ</th><th>Пользователь</th></tr>
+{% for m in page_obj %}<tr><td>{{ m.created_at|date:"d.m.Y H:i" }}</td><td><span class="tag {% if m.move_type == 'IN' %}ok{% elif m.move_type == 'SHIP' %}blue{% elif m.move_type == 'OUT' %}bad{% elif m.move_type == 'ADJ' %}warn{% endif %}">{{ m.get_move_type_display }}</span></td>
+<td><a class="link" href="{% url 'sku_card' m.sku_id %}">{{ m.sku }}</a></td>
+<td class="mono">{% if m.cell_from %}<a class="link" href="{% url 'cell_detail' m.cell_from_id %}">{{ m.cell_from }}</a>{% else %}—{% endif %}</td>
+<td class="mono">{% if m.cell_to %}<a class="link" href="{% url 'cell_detail' m.cell_to_id %}">{{ m.cell_to }}</a>{% else %}—{% endif %}</td>
+<td class="r">{{ m.qty }}</td>
+<td class="mono">{% if m.doc_url %}<a class="link" href="{{ m.doc_url }}">{{ m.document }} ↗</a>{% else %}{{ m.document }}{% endif %}</td>
+<td>{{ m.user.get_full_name|default:m.user.username }}</td></tr>
+{% empty %}<tr><td colspan="8" class="mut">Операции не найдены.</td></tr>{% endfor %}</table>
+</div>
+{% include "warehouse/pagination.html" %}
+</div>
+{% endblock %}

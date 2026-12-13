@@ -1,0 +1,22 @@
+<form class="filters doc-filters" method="get">
+  <input type="search" name="q" value="{{ filters.q }}" placeholder="{{ filters.placeholder }}" aria-label="Поиск" style="width:250px">
+  {% if filters.statuses %}
+  <select name="status" aria-label="Статус">
+    <option value="">Все статусы</option>
+    {% for value, label in filters.statuses %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  {% for s in filters.selects %}
+  <select name="{{ s.name }}" aria-label="{{ s.label }}">
+    <option value="">{{ s.label }}: все</option>
+    {% for value, label in s.options %}<option value="{{ value }}" {% if s.value == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% endfor %}
+  <label class="mut" style="font-size:13px">с <input type="date" name="from" value="{{ filters.date_from }}"></label>
+  <label class="mut" style="font-size:13px">по <input type="date" name="to" value="{{ filters.date_to }}"></label>
+  <select name="mark" aria-label="Пометка на удаление">
+    {% for value, label in filters.marks %}<option value="{{ value }}" {% if filters.mark == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn sec">Применить</button>
+  {% if filters.active %}<a class="link" href="?">Сбросить</a>{% endif %}
+</form>

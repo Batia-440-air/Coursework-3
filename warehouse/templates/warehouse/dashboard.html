@@ -1,0 +1,46 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Панель склада{% endblock %}
+{% block content %}
+<div class="grid g4">
+  <a class="card kpi clickable-card" href="{% url 'sku_list' %}"><div class="l">Товарных позиций (SKU)</div><div class="v">{{ sku_count }}</div></a>
+  <a class="card kpi clickable-card" href="{% url 'sku_list' %}"><div class="l">Единиц на складе</div><div class="v">{{ units }}</div></a>
+  <a class="card kpi green clickable-card" href="{% url 'map' %}"><div class="l">Заполненность зон хранения</div><div class="v">{{ fill_pct }} %</div></a>
+  <a class="card kpi {% if open_docs %}red{% endif %} clickable-card" href="{% url 'receipt_list' %}?status=open"><div class="l">Незавершённых приёмок и отгрузок</div><div class="v">{{ open_docs }}</div></a>
+</div>
+<div class="grid g11" style="margin-top:16px">
+  <div class="card"><h3>Незавершённые приёмки</h3>
+    <table><tr><th>Номер</th><th>Поставщик</th><th>УПД</th><th>Статус</th></tr>
+    {% for r in open_receipts %}<tr><td><a class="link" href="{% url 'receipt_detail' r.pk %}">{{ r.number }}</a></td><td>{{ r.supplier }}</td><td class="mono">{{ r.invoice }}</td><td><span class="tag {% if r.status == 'progress' %}warn{% else %}blue{% endif %}">{{ r.get_status_display }}</span></td></tr>
+    {% empty %}<tr><td colspan="4" class="mut">Нет</td></tr>{% endfor %}</table>
+    <h3 style="margin-top:16px">Незавершённые отгрузки</h3>
+    <table><tr><th>Номер</th><th>Вид</th><th>Получатель</th></tr>
+    {% for s in open_shipments %}<tr><td><a class="link" href="{% url 'shipment_detail' s.pk %}">{{ s.number }}</a></td><td>{{ s.get_kind_display }}</td><td>{{ s.recipient }}</td></tr>
+    {% empty %}<tr><td colspan="3" class="mut">Нет</td></tr>{% endfor %}</table>
+    <h3 style="margin-top:16px">Ожидаемые поставки по заказам</h3>
+    <table><tr><th>Заказ</th><th>Поставщик</th><th>Ожидается</th><th>Статус</th></tr>
+    {% for o in open_orders %}<tr><td><a class="link" href="{% url 'order_detail' o.pk %}">{{ o.number }}</a></td><td>{{ o.supplier }}</td><td>{{ o.expected_date|date:"d.m.Y"|default:"—" }}</td><td><span class="tag {% if o.status == 'partial' %}warn{% else %}blue{% endif %}">{{ o.get_status_display }}</span></td></tr>
+    {% empty %}<tr><td colspan="4" class="mut">Нет открытых заказов</td></tr>{% endfor %}</table>
+  </div>
+  <div class="card"><h3>🔔 Новые уведомления</h3>
+    {% for n in notifications %}<div style="padding:7px 0;border-bottom:1px solid #f0f1f5"><span class="tag {% if n.level == 'crit' %}bad{% elif n.level == 'warn' %}warn{% else %}blue{% endif %}">{{ n.get_level_display }}</span>
+    <div style="margin-top:4px">{{ n.text }}</div></div>{% empty %}<div class="mut">Нет новых уведомлений</div>{% endfor %}
+  </div>
+</div>
+<div class="grid g11" style="margin-top:16px">
+  <div class="card"><h3>Ячейки, заполненные более чем на 85 %</h3>
+    <table><tr><th>Ячейка</th><th>Зона</th><th class="r">Занято</th><th style="width:140px"></th></tr>
+    {% for c in full_cells %}<tr><td class="mono">{{ c.cell.code }}</td><td>{{ c.cell.zone }}</td><td class="r">{{ c.occ }} / {{ c.cell.capacity }}</td><td><div class="bar"><i class="{% if c.pct >= 95 %}full{% else %}hi{% endif %}" style="width:{{ c.pct }}%"></i></div></td></tr>
+    {% empty %}<tr><td colspan="4" class="mut">Нет</td></tr>{% endfor %}</table>
+    <h3 style="margin-top:16px">Позиции на минимальном остатке</h3>
+    <table><tr><th>Позиция</th><th class="r">Остаток</th><th class="r">Мин.</th></tr>
+    {% for s in low %}<tr><td>{{ s }}</td><td class="r"><span class="tag {% if s.total == 0 %}bad{% else %}warn{% endif %}">{{ s.total }}</span></td><td class="r mut">{{ s.min_stock }}</td></tr>
+    {% empty %}<tr><td colspan="3" class="mut">Нет</td></tr>{% endfor %}</table>
+  </div>
+  <div class="card"><h3>Последние операции</h3>
+   <table><tr><th>Время</th><th>Операция</th><th>Позиция</th><th class="r">Кол-во</th></tr>
+   {% for m in movements %}<tr><td class="mut">{{ m.created_at|date:"d.m H:i" }}</td><td><span class="tag {% if m.move_type == 'IN' %}ok{% elif m.move_type == 'SHIP' %}blue{% elif m.move_type == 'OUT' %}bad{% elif m.move_type == 'ADJ' %}warn{% endif %}">{{ m.get_move_type_display }}</span></td><td>{{ m.sku.product.name|truncatechars:30 }}, р.{{ m.sku.size }}</td><td class="r">{{ m.qty }}</td></tr>
+   {% empty %}<tr><td colspan="4" class="mut">Операций пока нет</td></tr>{% endfor %}</table>
+   <p style="margin-top:12px"><a class="link" href="{% url 'journal' %}">Весь журнал движения</a></p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Приёмка {{ r.number }}{% endblock %}
+{% block content %}
+<div class="grid g2">
+<div class="card">
+ <div style="display:flex;justify-content:space-between;margin-bottom:12px"><div><b>{{ r.supplier }}</b> · {{ r.invoice }}{% if r.invoice_date %} от {{ r.invoice_date|date:"d.m.Y" }}{% endif %}{% if r.order %} · по заказу <a class="link" href="{% url 'order_detail' r.order.pk %}">{{ r.order.number }}</a>{% endif %}</div>
+ <span>{% include "warehouse/status_tag.html" with d=r %}</span></div>
+ <table id="lines"><tr><th>Позиция</th><th>Штрихкод изделия</th><th class="r">По ведомости</th><th class="r">Принято</th><th class="r">Расхождение</th><th>Ячейка</th></tr>
+ {% for l in lines %}<tr><td><a class="link" href="{% url 'sku_card' l.sku_id %}">{{ l.sku }}</a></td><td class="mono">{{ l.sku.barcode }}</td><td class="r">{{ l.expected_qty }}</td><td class="r"><b>{{ l.scanned_qty }}</b></td>
+ <td class="r">{% with d=l.discrepancy %}{% if d == 0 %}<span class="tag ok">0</span>{% elif d < 0 %}<span class="tag bad">{{ d }}</span>{% else %}<span class="tag warn">+{{ d }}</span>{% endif %}{% endwith %}</td>
+ <td class="mono">{% if l.cell %}<a class="link" href="{% url 'cell_detail' l.cell_id %}">{{ l.cell }}</a>{% elif l.suggested %}<span class="tag blue">→ {{ l.suggested }}</span>{% else %}—{% endif %}</td></tr>{% endfor %}
+ <tr><td colspan="2" class="r"><b>Итого</b></td><td class="r"><b>{{ totals.expected }}</b></td><td class="r"><b>{{ totals.scanned }}</b></td><td></td><td></td></tr></table>
+ {% include "warehouse/doc_actions.html" %}
+ {% if has_diff %}<p style="margin-top:12px"><a class="btn sec" href="{% url 'receipt_act' r.pk %}">Скачать акт о расхождении (ТОРГ-2)</a></p>{% endif %}
+</div>
+<div class="card"><h3>Сканирование</h3>
+ {% if r.deletion_mark %}<div class="msg info">Приёмка помечена на удаление — сканирование и проведение недоступны.</div>
+ {% elif r.status == 'draft' or r.status == 'progress' %}
+ <input id="bc" placeholder="Отсканируйте штрихкод" style="width:100%;font-size:16px;padding:12px" autofocus>
+ <div id="last" style="margin:10px 0 4px;font-weight:600"></div>
+ <div id="res" class="mut" style="margin:6px 0 16px">Сканируйте ярлык каждого изделия (EAN-13) или этикетку целого короба (ITF-14)</div>
+ <form method="post" action="{% url 'receipt_post' r.pk %}">{% csrf_token %}<button class="btn green" style="width:100%">Провести приёмку и разместить</button></form>
+ <p class="mut" style="font-size:12px">Ячейки хранения подбираются автоматически: по наличию той же позиции, профилю зоны и свободной вместимости.</p>
+ {% elif r.status == 'done' %}<div class="msg">Документ проведён. Товар размещён по ячейкам, остатки обновлены.</div>
+ {% else %}<div class="msg info">Приёмка отменена.</div>{% endif %}
+</div></div>
+{% endblock %}
+{% block js %}
+<script>
+const bc=document.getElementById('bc');
+const lastKey = 'scan-{{ r.pk }}';
+if (bc && sessionStorage.getItem(lastKey)) {
+  document.getElementById('last').textContent = 'Последнее сканирование: ' + sessionStorage.getItem(lastKey);
+}
+if (bc) {
+  bc.addEventListener('keydown', async event => {
+    if (event.key !== 'Enter' || event.repeat || bc.disabled) return;
+    const result = document.getElementById('res');
+    bc.disabled = true;
+    try {
+      const response = await fetch("{% url 'api_scan' r.pk %}", {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+        body: JSON.stringify({barcode: bc.value}),
+      });
+      const scan = await response.json();
+      if (scan.ok) {
+        const text = `✔ +${scan.added} шт. ${scan.sku}: ${scan.scanned} из ${scan.expected}` + (scan.extra ? ' · сверх ведомости' : '');
+        result.textContent = text;
+        sessionStorage.setItem(lastKey, text);
+        setTimeout(() => location.reload(), 600);
+        return;
+      }
+      result.innerHTML = `<span class="tag bad">${scan.error}</span>`;
+    } catch {
+      result.textContent = 'Не удалось получить ответ. Проверь количество в документе перед повторным сканированием.';
+    }
+    bc.value = '';
+    bc.disabled = false;
+    bc.focus();
+  });
+}
+</script>
+{% endblock %}

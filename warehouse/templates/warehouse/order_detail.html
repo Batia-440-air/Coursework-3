@@ -1,0 +1,58 @@
+{% extends "warehouse/base.html" %}{% load humanize %}
+{% block h1 %}Заказ поставщику {{ o.number }}{% endblock %}
+{% block content %}
+<p><a class="link" href="{% url 'orders' %}">← К заказам</a></p>
+<div class="grid g2">
+<section class="card">
+  <p><b>{{ o.supplier }}</b>{% if o.supplier.inn %} · ИНН {{ o.supplier.inn }}{% endif %} ·
+    {% include "warehouse/status_tag.html" with d=o %}
+    {% if o.auto_created %}<span class="tag blue">сформирован автоматически</span>{% endif %}</p>
+  <p>Дата заказа {{ o.created_at|date:"d.m.Y" }} · ожидаемая поставка {{ o.expected_date|date:"d.m.Y"|default:"—" }} · составил {{ o.author.get_full_name|default:o.author.username }}</p>
+  {% if o.comment %}<p class="mut">{{ o.comment }}</p>{% endif %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Артикул</th><th>Позиция</th><th class="r">Заказано</th><th class="r">Принято</th><th class="r">Осталось</th><th class="r">Цена, ₽</th><th class="r">Сумма, ₽</th></tr></thead>
+    <tbody>
+    {% for p in progress %}
+      <tr><td class="mono">{{ p.line.sku.product.article }}</td><td><a class="link" href="{% url 'sku_card' p.line.sku_id %}">{{ p.line.sku }}</a></td><td class="r">{{ p.line.qty }}</td>
+        <td class="r">{{ p.received }}</td><td class="r">{% if p.left %}<span class="tag warn">{{ p.left }}</span>{% else %}<span class="tag ok">0</span>{% endif %}</td>
+        <td class="r">{{ p.line.price|floatformat:"2g" }}</td><td class="r">{{ p.line.line_total|floatformat:"2g" }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="mut">В заказе нет позиций.</td></tr>{% endfor %}
+    <tr><th colspan="2" class="r">Итого</th><th class="r">{{ totals.qty }}</th><th class="r">{{ totals.received }}</th><th class="r">{{ totals.left }}</th><th></th><th class="r">{{ o.total|floatformat:"2g" }}</th></tr>
+    </tbody>
+  </table></div>
+  <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+    {% if o.is_open and totals.left and not o.deletion_mark %}<a class="btn" href="{% url 'receipt_create' %}?order={{ o.pk }}">Принять поставку по заказу</a>{% endif %}
+    <a class="btn sec" href="{% url 'order_print' o.pk %}">Заказ в PDF</a>
+    {% if can_manage and o.is_open and not o.deletion_mark %}
+      {% if not supplier_smtp_enabled or not o.supplier_sent_at %}
+      <form method="post" action="{% url 'order_send' o.pk %}">{% csrf_token %}
+        <button class="btn sec" type="submit">{% if supplier_smtp_enabled %}Отправить поставщику{% else %}Письмо поставщику (.eml){% endif %}</button></form>
+      {% endif %}
+      {% if o.status == 'draft' %}
+      <form method="post" action="{% url 'order_mark_sent' o.pk %}">{% csrf_token %}<button class="btn sec" type="submit">Отметить отправленным</button></form>
+      {% endif %}
+      <form method="post" action="{% url 'order_close' o.pk %}">{% csrf_token %}
+        <button class="btn sec" type="submit">{% if o.status == 'partial' %}Закрыть с недопоставкой{% else %}Отменить заказ{% endif %}</button></form>
+    {% endif %}
+  </div>
+  {% include "warehouse/doc_actions.html" %}
+  {% if can_manage and o.status == 'draft' and not supplier_smtp_enabled and not o.deletion_mark %}
+    <p class="mut" style="margin-top:10px">Письмо скачивается черновиком: открой его в почтовой программе, проверь адрес и отправь. Заказ в PDF уже во вложении. После отправки нажми «Отметить отправленным».</p>
+  {% endif %}
+  {% if o.supplier_sent_at %}<p class="mut">Отправлен поставщику {{ o.supplier_sent_at|date:"d.m.Y в H:i" }}.</p>{% endif %}
+</section>
+<section class="card">
+  <h3>Приёмки по заказу</h3>
+  <table>
+    <thead><tr><th>Номер</th><th>Дата</th><th>УПД</th><th>Статус</th></tr></thead>
+    <tbody>
+    {% for r in receipts %}
+      <tr><td><a class="link" href="{% url 'receipt_detail' r.pk %}">{{ r.number }}</a></td><td>{{ r.created_at|date:"d.m.Y H:i" }}</td><td class="mono">{{ r.invoice }}</td>
+        <td>{% include "warehouse/status_tag.html" with d=r %}</td></tr>
+    {% empty %}<tr><td colspan="4" class="mut">Поставка по заказу ещё не принималась.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="mut" style="margin-top:10px">Статус заказа меняется сам при проведении приёмки: «Получен частично», если пришла не вся позиция, и «Выполнен», когда принято всё заказанное.</p>
+</section>
+</div>
+{% endblock %}

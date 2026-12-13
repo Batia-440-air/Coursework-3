@@ -1,0 +1,37 @@
+{% extends "warehouse/base.html" %}
+{% block h1 %}Карта склада{% endblock %}
+{% block content %}
+<form class="filters card" method="get" style="padding:12px 16px">
+  <input type="search" name="q" value="{{ q }}" placeholder="Найти товар на карте: артикул, название, размер, цвет, штрихкод или ячейка" aria-label="Поиск товара на карте" style="flex:1 1 420px;width:auto" autofocus>
+  <button class="btn">Найти</button>
+  {% if q %}<a class="link" href="{% url 'map' %}">Сбросить</a>{% endif %}
+</form>
+{% if q %}
+<div class="card" style="margin-bottom:14px">
+  {% if found %}
+  <h3>Найдено позиций: {{ found|length }} · ячеек с товаром: {{ hit_cells }}</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Артикул</th><th>Позиция</th><th>Штрихкод</th><th>Где лежит</th><th class="r">Всего</th></tr></thead>
+    <tbody>{% for f in found %}<tr><td class="mono">{{ f.sku.product.article }}</td><td><a class="link" href="{% url 'sku_card' f.sku.pk %}">{{ f.sku }}</a></td><td class="mono">{{ f.sku.barcode }}</td>
+      <td>{% for st in f.stocks %}<a class="tag blue" href="{% url 'cell_detail' st.cell_id %}" style="text-decoration:none;margin:1px">{{ st.cell.code }}: {{ st.qty }} шт.</a> {% endfor %}</td><td class="r"><b>{{ f.total }}</b></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% elif hit_cells %}<p>Найдены ячейки по адресу «{{ q }}» — они подсвечены на карте.</p>
+  {% else %}<p class="mut">На складе нет товара по запросу «{{ q }}». Возможно, он закончился — проверьте в разделе <a class="link" href="{% url 'sku_list' %}?q={{ q|urlencode }}">Товары и остатки</a>.</p>{% endif %}
+</div>
+{% endif %}
+<p class="mut">Адрес ячейки: <b>зона - стеллаж - полка</b> или <b>зона - вешало</b>. Например, А-03-1 — зона А, стеллаж 03, полка 1; В-02 — зона В, вешало 02. Нажмите на ячейку, чтобы увидеть, какие товары в ней лежат.</p>
+{% for z in zones %}<div class="card" style="margin-bottom:14px"><h3>{{ z.z.name }}{% if z.z.name != z.z.get_zone_type_display %} <span class="tag">{{ z.z.get_zone_type_display }}</span>{% endif %}
+{% for c in z.z.categories.all %}<span class="tag blue">{{ c }}</span> {% endfor %}</h3>
+<div class="cells">
+{% for c in z.cells %}<a class="cell-tile{% if q and c.hit %} hit{% elif q %} dim{% endif %}" href="{% url 'cell_detail' c.c.pk %}" title="Открыть ячейку {{ c.c.code }}">
+<div class="mono"><b>{{ c.c.code }}</b>{% if q and c.hit and c.hit_qty %} <span class="tag ok" style="float:right">найдено {{ c.hit_qty }} шт.</span>{% endif %}</div>
+<div class="mut" style="font-size:12px;margin:4px 0">{% if c.c.storage == 'rail' %}вешало{% else %}полка{% endif %} · {{ c.occ }} / {{ c.c.capacity }} шт. · {{ c.positions }} поз.</div>
+<div class="bar"><i class="{% if c.pct >= 90 %}full{% elif c.pct >= 70 %}hi{% endif %}" style="width:{{ c.pct }}%"></i></div></a>{% endfor %}
+</div></div>{% endfor %}
+<style>
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.cell-tile{display:block;border:1px solid var(--line);border-radius:8px;padding:10px;color:inherit;text-decoration:none;transition:.15s}
+.cell-tile:hover{border-color:var(--acc);box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.cell-tile.hit{border:2px solid var(--acc2);background:#f2fbf8}.cell-tile.dim{opacity:.38}
+</style>
+{% endblock %}
