@@ -141,6 +141,7 @@
       }
       tr.innerHTML = html;
       tr.dataset.i = i;
+      [...tr.children].forEach((td, k) => { td.dataset.col = k ? COLUMNS[k - 1][0] : 'n'; if (k && COLUMNS[k - 1][1]) td.dataset.l = COLUMNS[k - 1][1]; });
       body.appendChild(tr);
     });
     total.value = rows.length;

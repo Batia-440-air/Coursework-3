@@ -49,11 +49,61 @@ input,select{border:1px solid var(--line);border-radius:7px;padding:8px 10px;fon
 .account-form fieldset{border:1px solid var(--line);border-radius:7px;margin:0;padding:8px 12px}
 .account-form .helptext{display:block;color:var(--mut);font-size:12px;margin-top:5px}
 @media(max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}}
+.mbar,.side-close,.side-shade{display:none}
+.fdet>summary{display:none}
 @media(max-width:760px){
-  .side{position:static;width:100%;padding:0;display:flex;flex-wrap:wrap}
-  .side .brand{width:100%;padding:12px 16px}.side .sec{display:none}
-  .side a,.side a:hover,.side a.on{padding:8px 12px;border-left:0}
-  .main{margin:0;padding:16px}.g11{grid-template-columns:1fr}
+  body{font-size:14px}
+  /* верхняя полоса с кнопкой меню */
+  .mbar{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:40;background:var(--side);color:#fff;
+        padding:10px 14px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  .mbar .burger{background:none;border:0;color:#fff;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+  .mbar .burger i{display:block;width:22px;height:2px;background:#fff;border-radius:2px}
+  .mbar .t{font-weight:700;font-size:16px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mbar .badge{margin:0}
+  /* боковое меню выезжает слева */
+  .side{position:fixed;top:0;left:0;bottom:0;width:min(290px,84vw);z-index:60;transform:translateX(-105%);
+        transition:transform .22s ease;box-shadow:4px 0 24px rgba(0,0,0,.3)}
+  body.menu-open .side{transform:none}
+  .side-shade{position:fixed;inset:0;background:rgba(15,18,30,.5);z-index:50}
+  body.menu-open .side-shade{display:block}
+  body.menu-open{overflow:hidden}
+  .side-close{display:block;position:absolute;top:12px;right:12px;background:none;border:0;color:#cfd3e0;font-size:22px;cursor:pointer}
+  .side .brand{padding-right:44px}
+  .side a{padding:12px 20px}
+  /* содержимое */
+  .main{margin:0;padding:14px 12px}
+  .top{flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:14px}
+  .top h1{font-size:19px}
+  .user{font-size:13px;width:100%;justify-content:space-between}
+  .g4{grid-template-columns:1fr 1fr;gap:10px}.g2,.g11{grid-template-columns:1fr}
+  .grid{gap:12px}
+  .card{padding:12px;overflow-x:auto}
+  .kpi .v{font-size:21px}
+  table{font-size:13px}th,td{padding:7px 6px}
+  .filters{gap:8px}.filters input[type=search],.filters select,.doc-filters input[type=search]{width:100% !important;flex:1 1 100%}
+  .filters label{flex:1 1 45%}.filters input[type=date]{width:100%}
+  .btn{padding:10px 14px}
+  .account-form input:not([type=checkbox]),.account-form select{width:100%}
+  .le-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
+  .le-dlg{max-height:100dvh;height:100dvh}
+  .doc-field{min-width:0;flex:1 1 100%}
+  .fdet{margin-bottom:12px}.fdet>summary{display:block;cursor:pointer;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-weight:600;color:var(--ink)}
+  .fdet[open]>summary{margin-bottom:10px}
+  .le-results th:nth-child(4),.le-results td:nth-child(4){display:none}
+  .le-results .le-sub{display:none}.le-search{padding:10px 12px 4px}.le-results{padding:0 12px}.le-note{padding:4px 12px}
+  .le-dlg-head,.le-dlg-foot{padding:10px 12px}
+  .le-toolbar #le-quick{width:100%}
+  /* строки документа — карточками */
+  .le-table thead{display:none}
+  .le-table tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .le-table tbody td{display:block;border:0;padding:0;text-align:left}
+  .le-table td[data-col=n]{display:none}
+  .le-table td[data-col=product]{grid-column:1/-1}
+  .le-table td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--mut);margin-bottom:3px}
+  .le-table td[data-col=del]{grid-column:1/-1;text-align:right}
+  .le-table td[data-col=del]::before{display:none}
+  .le-table input.le-qty{width:100%;text-align:left}
+  .le-table tfoot th{text-align:right}
 }
 tr.marked td:not(.st){color:#9aa0b5;text-decoration:line-through}tr.marked td a{color:#9aa0b5}
 .doc-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}.doc-actions form{margin:0}
@@ -62,8 +112,15 @@ tr.marked td:not(.st){color:#9aa0b5;text-decoration:line-through}tr.marked td a{
 </style>
 </head>
 <body>
+<header class="mbar">
+  <button class="burger" type="button" id="menu-open" aria-label="Открыть меню" aria-controls="side-menu" aria-expanded="false"><i></i><i></i><i></i></button>
+  <span class="t">🧸 Детские товары</span>
+  {% if unread_notifications %}<a href="{% url 'notifications' %}" class="badge" style="text-decoration:none">{{ unread_notifications }}</a>{% endif %}
+</header>
+<div class="side-shade" id="menu-shade"></div>
 {% with u=request.resolver_match.url_name %}
-<nav class="side">
+<nav class="side" id="side-menu">
+  <button class="side-close" type="button" id="menu-close" aria-label="Закрыть меню">✕</button>
   <div class="brand">🧸 Детские товары<small>Склад отдела детской одежды</small></div>
   <div class="sec">Обзор</div>
   <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' %}on{% endif %}">📊 Панель склада</a>
@@ -105,6 +162,17 @@ tr.marked td:not(.st){color:#9aa0b5;text-decoration:line-through}tr.marked td a{
   {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
+<script>
+(() => {
+  const body = document.body, btn = document.getElementById('menu-open');
+  const set = open => { body.classList.toggle('menu-open', open); btn.setAttribute('aria-expanded', open); };
+  btn.addEventListener('click', () => set(true));
+  document.getElementById('menu-close').addEventListener('click', () => set(false));
+  document.getElementById('menu-shade').addEventListener('click', () => set(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+  document.querySelectorAll('#side-menu a').forEach(a => a.addEventListener('click', () => set(false)));
+})();
+</script>
 {% block js %}{% endblock %}
 </body>
 </html>

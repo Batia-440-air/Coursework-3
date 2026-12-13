@@ -1,3 +1,4 @@
+<details class="fdet" open{% if filters.active %} data-active="1"{% endif %}><summary>🔍 Поиск и фильтры{% if filters.active %} · применены{% endif %}</summary>
 <form class="filters doc-filters" method="get">
   <input type="search" name="q" value="{{ filters.q }}" placeholder="{{ filters.placeholder }}" aria-label="Поиск" style="width:250px">
   {% if filters.statuses %}
@@ -20,3 +21,5 @@
   <button class="btn sec">Применить</button>
   {% if filters.active %}<a class="link" href="?">Сбросить</a>{% endif %}
 </form>
+</details>
+<script>(() => { const d = document.currentScript.previousElementSibling; if (matchMedia("(max-width:760px)").matches && !d.dataset.active) d.removeAttribute("open"); })();</script>
